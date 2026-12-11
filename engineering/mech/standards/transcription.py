@@ -54,7 +54,7 @@ SCHEMA_VERSION = 1
 ENTRIES: tuple[str, ...] = ("a", "b")
 
 #: Where a table without a transcription from the licensed copy goes, by name.
-DEFERRED_RELEASE = "1.8.1"
+DEFERRED_RELEASE = "1.9.0"
 
 _TOP_KEYS = ("schema", "standard", "entry", "entered_by", "tables")
 _TABLE_KEYS = ("row_source", "rows")

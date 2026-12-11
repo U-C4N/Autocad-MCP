@@ -100,7 +100,7 @@ async def _plot_scale_rows(backend: AutoCADBackend, shared: dict, ledger) -> Non
 
     The lane grades the document's dimension settings at 1:1. A sheet plots
     the model at its viewports' scale, which this release does not grade
-    (1.8.1), so a paper layout is never reported as checked by it:
+    (1.9.0), so a paper layout is never reported as checked by it:
 
     * no entity but its own paper viewport: ``checked``, n = 0 - nothing plots;
     * a viewport onto lettered model space: ``viewport_scale_deferred``;

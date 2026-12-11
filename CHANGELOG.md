@@ -7,6 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-11
+
+One tool: sheet nesting. 257 -> 258 tools; the resources (13) and prompt
+templates (5) are unchanged.
+
+### Added
+
+- **`nest_parts`** (pack `mech`, `engineering/nesting/`): the drawing's parts
+  laid out on stock sheets with the least scrap. A part is a closed outline -
+  a polyline with arcs, a circle, an ellipse, a closed spline or a block
+  reference - and whatever lies inside it (holes, marking text) moves with it.
+  Parts are copied and turned (`rotation_step`, default 90; 0 keeps them as
+  drawn), never scaled or mirrored, and the sources are not touched. The
+  search ranks fewest parts left over, then fewest sheets, then the shortest
+  used length on the last sheet, so the offcut is as large as it can be: each
+  part's footprint on a grid holds the spacing exactly, feasible positions and
+  contact come from FFT correlation, and `effort` (`quick` / `normal` /
+  `thorough`) sets how many orders and placement rules are tried. Sheet frames
+  and labels go on `NEST_SHEET` / `NEST_LABEL` beside the drawing, in one
+  transaction, and before it commits the copies are read back off the drawing
+  and measured: each area against its source's, every gap against `spacing`,
+  every outline against `margin`. A layout that fails is rolled back.
+  Every sheet gets a label and a title block - size, parts, part area, the
+  length used, fill, scrap, offcut - and the first a summary beside it; fill
+  and scrap are of the material consumed, since the last sheet's offcut goes
+  back to stock. The words are English unless the caller passes `labels`,
+  its own word for each key in any language; the numbers are written as
+  they are. `dry_run=True` reports the layout and draws nothing; a part that
+  fits no sheet is listed in `omitted`; a second run never takes the first
+  run's sheets for parts. Both engines (generic contract members only).
+
+### Changed
+
+- Every item 1.8.0 had deferred to 1.8.1 now names 1.9.0 (code, messages,
+  tests and docs; `DEFERRED_RELEASE` in
+  `engineering/mech/standards/transcription.py`), since 1.8.1 ships only the
+  nesting tool.
+
+### Not in 1.8.1
+
+- **Part-in-part.** A part's footprint is its filled outline, so a smaller
+  part is never placed inside another part's hole.
+- **Cutting data.** No common-line cutting, lead-ins, cut order or NC output;
+  the result is a drawing of the layout.
+- **Exact positions.** Parts sit on a search grid (3.5 mm on a 3000 x 1500
+  sheet, 2.33 mm in the refinement pass), so a gap is never less than
+  `spacing` but can exceed it by up to about two grid steps; `check.min_gap`
+  reports the smallest one measured.
+- Everything 1.8.0 listed under *Not in 1.8.0* is still open and now targets
+  1.9.0.
+
 ## [1.8.0] - 2026-11-06
 
 1.8.0: the server remembers, finishes a job in one call and measures itself

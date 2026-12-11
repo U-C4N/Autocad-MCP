@@ -189,7 +189,7 @@ set) and the manifest names `EVALUATOR_VERSION` `v9.0`. v9 holds 49 tasks, v8's
 | `parametric_revise_keeps_handles` | parametric | a dimensioned three-view flange revised in one `mech_part_revise` (bore 20 → 24, length 60 → 70, + chamfer, - radius): in-place handles kept, signatures equal to a fresh draw, the dimensions read 24 and 70, the bore requirement passes. Twin `revise_hand_edit_refused`: a hand-moved tagged line is refused `hand_edited_tagged_entity` with the fingerprints unchanged |
 | `pid_routing_obstacles` | pid | a sheet whose `auto` lines cross two vessels, routed with `sheet.routing: "avoid"`: zero `pid_line_through_symbol`, zero dangling ends, crossings within the dry run's; a walled-in pump refused `no_route` naming the four vessels' tags |
 | `pid_project_offpage` | pid | three P&ID sheet files checked by `pid_project`: one orphan link, one direction mismatch, one cross-sheet duplicate tag and one line-number mismatch, each once with sheet and handle; a missing sheet file and 51 sheets refused by name |
-| `std_tables_b40` | standards | one size from every filled DIN 471/472, DIN 509, DIN 332-1 and ISO 3601-2 table drawn with the double entry's own dimensions, a size between two rows refused by name with nothing drawn. With no table filled - the 1.8.0 state, every table deferred to 1.8.1 - it is `not_run` naming the deferred tables, never a pass |
+| `std_tables_b40` | standards | one size from every filled DIN 471/472, DIN 509, DIN 332-1 and ISO 3601-2 table drawn with the double entry's own dimensions, a size between two rows refused by name with nothing drawn. With no table filled - the 1.8.0 state, every table deferred to 1.9.0 - it is `not_run` naming the deferred tables, never a pass |
 | `dwg_headless_roundtrip` | reliability | a DWG opened on the headless engine through a converter (ODA, then `accoreconsole`) and saved as DXF with the layers, blocks and entity counts of its DXF twin; with no converter on the machine the open is refused `dwg_read` and the task is `environment_blocked` |
 | `replay_across_restart` | durability | through `fault_inject.py`: a real server runs `cad_batch(operation_id=...)`, saves and is killed; the next process answers the same id and steps `replayed: true` with nothing drawn, other steps `operation_conflict`. In-call twin: a server parked at the `journal.after_begin` barrier inside a `cad_batch` is killed there, and the next process answers that id `requires_reconcile` |
 | `interrupted_save_recover` | durability | a writer that dies half way through `atomic_write_dxf` (`os._exit` in a child, no `finally`) leaves the file byte for byte as it was and the next server reports `rolled_back`. In-call twin: a server parked at `save.before_replace` (tmp written, fsynced, verified) is killed; the next start reports `finished` and the file's sha is the one the marker named |
@@ -228,7 +228,7 @@ Run on `78b9b1e` with a clean tree (`manifest.dirty: false`, evaluator `v9.0`):
 not attempted and enter no score: `lisp_read_tier` is `environment_blocked`
 (AutoLISP runs only in AutoCAD; the headless lane records the policy's verdicts
 in its metrics) and `std_tables_b40` is `not_run`, naming the eight B40 tables
-deferred to 1.8.1. `dwg_headless_roundtrip` passed through AutoCAD 2026's
+deferred to 1.9.0. `dwg_headless_roundtrip` passed through AutoCAD 2026's
 `accoreconsole` on the run machine (route `accoreconsole`, about 2.9 s); a machine
 with neither ODA nor `accoreconsole` makes it `environment_blocked`. AgentCAD's
 lane is `not_run` on all 49 (no adapter; `RIVAL_GROUND` names the nine tasks on
@@ -327,7 +327,7 @@ in-memory client, plus about 50 µs for the change summary, the session
 metrics and the tool policy together; with `JOURNAL_DURABLE=off` the row is
 1.03. On a quiet machine (A/A spread 1.4 % earlier that day) the bound is the
 1.05 floor and that row misses it by about 1 %: recorded, not re-run until it
-passed. The 1.8.1 fix is an append-only running log (one write per call, the
+passed. The 1.9.0 fix is an append-only running log (one write per call, the
 rows written in batches, reconciled at open), which keeps what a restart
 reports. The first run of the gate that day measured 1.15 on that row and
 1.09 on the roundtrip: its workers had used this machine's default state

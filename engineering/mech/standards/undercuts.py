@@ -12,7 +12,7 @@ COVERAGE
 Rows come only from the double entry ``engineering/mech/standards/data/
 din509.{a,b}.json``, generated into ``_rows.py`` by
 ``scripts/build_standards.py``. **This build ships no row**: the licensed copy
-was not at hand, so forms E and F are deferred to 1.8.1 by name and every
+was not at hand, so forms E and F are deferred to 1.9.0 by name and every
 lookup is refused - a wrong relief depth is a wrong workshop drawing, while a
 narrow table is merely narrow.
 
@@ -54,6 +54,7 @@ from engineering.mech.standards import (
     row_count,
 )
 from engineering.mech.standards._rows import TABLES
+from engineering.mech.standards.transcription import DEFERRED_RELEASE
 
 _BASE_SOURCE = "DIN 509:1998-06, Table 1 (forms E and F)"
 _NOT_TRANSCRIBED = " - NOT TRANSCRIBED in this build"
@@ -202,7 +203,8 @@ def undercut_profile(form: str, d: float) -> tuple[tuple[float, float], ...]:
     name = _NAMES[key]
     if not row_count(name):
         raise ValueError(
-            f"DIN 509 form {key}: no rows are transcribed in this build (deferred to 1.8.1, "
+            f"DIN 509 form {key}: no rows are transcribed in this build "
+            f"(deferred to {DEFERRED_RELEASE}, "
             f"awaiting the licensed copy), so no relief profile can be looked up for d = "
             f"{float(d):g} mm. Pass the profile explicitly "
             "(Undercut(profile=[[along, depth], ...])), or transcribe "

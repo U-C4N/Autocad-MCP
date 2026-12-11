@@ -35,7 +35,7 @@ This module reads the expression instead of scanning it:
   ``read``, a non-literal ``eval`` / ``apply``, ``vlax-create-object``,
   ``vla-SendCommand``, ``vlr-*``, ``defun``, ``c:*``.
 * **Everything else** (the write tier - ``command``, ``entmod``, ``setvar``,
-  ``vla-put-*`` ... - which is 1.8.1, and anything unclassified) falls through
+  ``vla-put-*`` ... - which is 1.9.0, and anything unclassified) falls through
   to the 1.7 denylist unchanged: what it refused stays refused, what it passed
   still runs.
 * **The denylist as a second pass** over a read-tier verdict: every match of
@@ -291,7 +291,7 @@ NEVER_PREFIXES: dict[str, str] = {
 #: ``get*`` functions that do not prompt (every other ``get*`` does).
 GET_NOT_INTERACTIVE: frozenset[str] = frozenset({"getvar", "getenv", "getcfg", "getpropertyvalue"})
 
-#: The write tier (1.8.1), by exact name.
+#: The write tier (1.9.0), by exact name.
 WRITE_FUNCTIONS: frozenset[str] = frozenset(
     {
         "command",
@@ -641,7 +641,7 @@ class _Walk:
             return
         if tier != READ:
             reason = (
-                "needs the write tier (1.8.1)"
+                "needs the write tier (1.9.0)"
                 if tier == WRITE
                 else "is not in the read tier (unclassified)"
             )
@@ -745,7 +745,7 @@ class _Walk:
             elif tier == NEVER:
                 self.never(node, _never_reason(name))
             else:
-                reason = "needs the write tier (1.8.1)" if tier == WRITE else "is unclassified"
+                reason = "needs the write tier (1.9.0)" if tier == WRITE else "is unclassified"
                 self.other(node, tier, reason)
         elif _is_lambda(node):
             self.lambda_(node, depth)

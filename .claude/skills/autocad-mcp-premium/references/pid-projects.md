@@ -61,7 +61,7 @@ never become a spreadsheet formula). They never modify the drawing.
 - **Sizes it does not print.** An unlabelled line stays `unassigned`; `Ø51`,
   `SMS51` and `DN20` are kept as written, never equated.
 
-## Not yet (1.8.1)
+## Not yet (1.9.0)
 
 A project-wide tag sequence, and refusing a tag another sheet already holds:
 `pid_project` reads a project, it does not write one.

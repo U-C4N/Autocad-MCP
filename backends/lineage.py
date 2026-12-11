@@ -3,7 +3,7 @@
 A saved file remembers which document it is. Every save (and every open)
 writes ``<STATE_DIR>/lineage/<key>.json`` for the file's real path:
 ``{lineage_id, document_id, realpath, last_saved_sha256, revision}``. Nothing is
-written into the DXF itself (an XRECORD stamp is 1.8.1).
+written into the DXF itself (an XRECORD stamp is 1.9.0).
 
 ``resolve_open`` decides what a ``drawing_open`` of that file is:
 

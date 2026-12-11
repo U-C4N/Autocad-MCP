@@ -1937,6 +1937,7 @@ PACK_TOOL_NAMES: dict[str, frozenset[str]] = {
             "mech_part_from_spec",
             "mech_part_inspect",
             "mech_part_revise",
+            "nest_parts",
             "std_part_list",
             "std_part_insert",
             "std_feature_draw",
@@ -11210,7 +11211,7 @@ async def drawing_properties_set(
 
 
 # ---------------------------------------------------------------------------
-# ── SECTION 21: Mechanical Parts (7 tools) ──────────────────────────────────
+# ── SECTION 21: Mechanical Parts (8 tools) ──────────────────────────────────
 # ---------------------------------------------------------------------------
 
 
@@ -11727,6 +11728,105 @@ async def mech_part_revise(
         )
     except ValueError as exc:
         raise ToolError(str(exc)) from exc
+
+
+@cad_tool(
+    summary="Nest the drawing's parts on stock sheets (e.g. 3000 x 1500) with the least scrap.",
+    cost="mutate",
+)
+@mcp.tool(
+    annotations={"title": "Mechanical: Nest Parts on Sheets"},
+    tags={"mech", "create"},
+)
+async def nest_parts(
+    sheet_width: Annotated[
+        float, Field(default=3000.0, description="Sheet length along X, drawing units")
+    ] = 3000.0,
+    sheet_height: Annotated[
+        float, Field(default=1500.0, description="Sheet width along Y")
+    ] = 1500.0,
+    spacing: Annotated[
+        float, Field(default=5.0, description="Least gap between two parts (kerf + bridge)")
+    ] = 5.0,
+    margin: Annotated[float, Field(default=10.0, description="Least gap to the sheet edge")] = 10.0,
+    rotation_step: Annotated[
+        float,
+        Field(default=90.0, description="Allowed turns in degrees; 0 keeps every part as drawn"),
+    ] = 90.0,
+    handles: Annotated[
+        list[str] | None,
+        Field(default=None, description="Part outlines to nest; default every closed outline"),
+    ] = None,
+    layer: Annotated[
+        str | None, Field(default=None, description="Only outlines on this layer (* ? wildcards)")
+    ] = None,
+    quantity: Annotated[int, Field(default=1, description="Copies of each part")] = 1,
+    quantities: Annotated[
+        dict[str, int] | None, Field(default=None, description="Copies per part handle")
+    ] = None,
+    max_sheets: Annotated[int | None, Field(default=None, description="Stock limit")] = None,
+    origin: Annotated[
+        list[float] | None,
+        Field(default=None, description="[x, y] of sheet 1; default right of the drawing"),
+    ] = None,
+    effort: Annotated[
+        Literal["quick", "normal", "thorough"],
+        Field(default="normal", description="Search time: ~15 s, ~1 min, ~5 min"),
+    ] = "normal",
+    labels: Annotated[
+        dict[str, str] | None,
+        Field(
+            default=None,
+            description="Title-block words in the user's language, by key: sheet, size, "
+            "parts, part_area, used, fill, scrap, offcut, summary, sheets, min_sheets, "
+            "utilization, spacing_margin, rotation (default English)",
+        ),
+    ] = None,
+    dry_run: Annotated[
+        bool, Field(default=False, description="Report the layout; draw nothing")
+    ] = False,
+    ctx: Context = None,
+) -> dict:
+    """Cutting layout: the drawing's parts copied onto stock sheets with the least scrap.
+
+    A part is a closed polyline (arcs included), circle, ellipse, closed
+    spline or block reference; what lies inside it (holes, marking text)
+    moves with it. Parts are only copied and turned, never scaled or
+    mirrored; the sources stay put. Fewest sheets first, then the largest
+    offcut on the last one. Each sheet gets a frame, a label and a title
+    block (size, parts, fill, scrap, offcut) on NEST_SHEET / NEST_LABEL,
+    the first a summary beside it, all in one transaction.
+
+    Returns sheets_used, sheets_lower_bound, utilization, scrap, offcut,
+    placements and `check`: the copies read back - areas equal to the
+    sources, every gap >= spacing, inside the margin. Parts that fit no
+    sheet are listed in `omitted`.
+    """
+    from engineering.nesting.run import nest_parts as run_nesting
+    from engineering.nesting.run import summarize_text
+
+    try:
+        result = await run_nesting(
+            _backend(ctx),
+            sheet_width=sheet_width,
+            sheet_height=sheet_height,
+            spacing=spacing,
+            margin=margin,
+            rotation_step=rotation_step,
+            handles=handles,
+            layer=layer,
+            quantity=quantity,
+            quantities=quantities,
+            max_sheets=max_sheets,
+            origin=origin,
+            effort=effort,
+            labels=labels,
+            dry_run=dry_run,
+        )
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+    await ctx.info(summarize_text(result))
+    return result
 
 
 # ---------------------------------------------------------------------------

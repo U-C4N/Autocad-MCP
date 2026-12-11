@@ -2282,6 +2282,7 @@ TOOL_ALIASES: dict[str, ToolAliases] = {
             "parcayi revize et",
         ),
     ),
+    "nest_parts": ToolAliases(acad=(), synonyms=("nesting",)),
     # ── Standard parts (SECTION 22, tracks B+G group S) ─────────────────────
     "std_part_list": ToolAliases(
         acad=(),

@@ -497,7 +497,7 @@ async def _dimension_truth(h: LiveHarness) -> dict:
     h.check("dimension_rerender verified", rerender["verified"] is True, observed=rerender)
     double_text = after.get(double.handle.upper(), (None, None))[0]
     # S4: recorded, not asserted - the answer decides whether dim_double_prefix
-    # becomes an error in 1.8.1.
+    # becomes an error in 1.9.0.
     issues = await run_critique(backend, ["dimension_truth"])
     return {
         "before": before,

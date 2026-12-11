@@ -112,6 +112,7 @@ MECH_TOOLS = {
     "mech_part_from_spec",
     "mech_part_inspect",
     "mech_part_revise",
+    "nest_parts",
     "std_part_list",
     "std_part_insert",
     "std_feature_draw",
@@ -210,7 +211,7 @@ def test_pack_registry_names_real_tools_and_only_them():
     assert server.PACK_TOOL_NAMES["arch"] == frozenset(ARCH_TOOLS)
     assert server.PACK_TOOL_NAMES["plant"] == frozenset(PLANT_TOOLS)
     assert len(SETTINGS_TOOLS) == 22
-    assert len(MECH_TOOLS) == 15  # + mech_part_revise (1.8-19)
+    assert len(MECH_TOOLS) == 16  # + mech_part_revise (1.8-19), nest_parts (1.8.1)
     assert len(ARCH_TOOLS) == 12
     assert len(PLANT_TOOLS) == 2
     assert not (server.PACK_TOOL_NAMES["settings"] & server.PACK_TOOL_NAMES["pid"])

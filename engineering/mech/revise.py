@@ -54,7 +54,7 @@ preconditions are the fingerprints of every entity the call would touch; an
 apply carrying the preview's ``revision`` / ``preconditions`` is refused
 ``stale_revision`` if any of them moved.
 
-Not in this release (1.8.1): reconciling a revision against a source spec, and
+Not in this release (1.9.0): reconciling a revision against a source spec, and
 a mode that keeps a hand edit. A part with a detail view, or with two views
 carrying the same view tag (a left and a right end view), is refused by name
 (``refused``, reason ``detail_view`` / ``repeated_view_tag``), as are a payload
@@ -350,7 +350,7 @@ def _refuse_layouts_not_revised(part_id: str, records: list[dict]) -> None:
     if details:
         raise RevisionRefusedError(
             f"{part_id}: a part with a detail view ({', '.join(details)}) is not revised in "
-            "this release (1.8.1); nothing was changed. Draw the revised part with "
+            "this release (1.9.0); nothing was changed. Draw the revised part with "
             "mech_part_draw and add the detail again.",
             part_id=part_id,
             reason="detail_view",
@@ -361,7 +361,7 @@ def _refuse_layouts_not_revised(part_id: str, records: list[dict]) -> None:
         raise RevisionRefusedError(
             f"{part_id}: views {twice} are drawn more than once (a left and a right end view "
             "carry the same tag), so their entities cannot be told apart; a revision of such a "
-            "part is 1.8.1. Nothing was changed.",
+            "part is 1.9.0. Nothing was changed.",
             part_id=part_id,
             reason="repeated_view_tag",
             views=twice,

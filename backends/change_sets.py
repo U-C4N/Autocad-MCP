@@ -1,7 +1,7 @@
 """Change summaries of mutating calls (1.8-10): ``{added, deleted, counts, complete}``.
 
 Every mutating operation's journal row, and the ``cad_batch`` result, say what
-the call added and deleted. ``modified`` is 1.8.1 (a first-touch hook on the
+the call added and deleted. ``modified`` is 1.9.0 (a first-touch hook on the
 99 dirty points works against the B10 hot path); the checkpoint diff of
 ``drawing_history(detail="changes")`` answers "what changed" in between.
 

@@ -49,7 +49,7 @@ is absent (before anything is read). Text that starts like a formula is
 prefixed (``engineering.export.cells``).
 
 The write side - a project-wide tag sequence and a refusal of a tag another
-sheet holds, through ``project=`` on the drawing tools - is 1.8.1.
+sheet holds, through ``project=`` on the drawing tools - is 1.9.0.
 """
 
 from __future__ import annotations

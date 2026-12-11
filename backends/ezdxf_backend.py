@@ -6853,7 +6853,7 @@ class EzdxfBackend(EzdxfCheckpoints, EzdxfChangeSets, AutoCADBackend):
             if is_dim:
                 # 1.8-15: the transform scaled the *D block's picture, not its
                 # number - "40" over 80. Redrawn from the new defpoints; the
-                # other transforms follow in 1.8.1. A redraw the renderer
+                # other transforms follow in 1.9.0. A redraw the renderer
                 # refuses undoes the scale: the tool fails, the drawing is as
                 # it was.
                 try:

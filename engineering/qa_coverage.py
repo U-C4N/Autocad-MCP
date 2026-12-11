@@ -84,11 +84,11 @@ NOT_CHECKED_REASONS: dict[str, str] = {
     ),
     "viewport_scale_deferred": (
         "lettering at a viewport's plot scale (text under 2.5 mm, arrow size) is checked "
-        "from 1.8.1; until then the sheet's plotted text heights are not checked"
+        "from 1.9.0; until then the sheet's plotted text heights are not checked"
     ),
     "font_unresolved": (
         "the text style's font file could not be found, so its glyphs cannot be checked "
-        "(reserved: the missing-glyph lane ships in 1.8.1)"
+        "(reserved: the missing-glyph lane ships in 1.9.0)"
     ),
     "scan_incomplete": "the drawing was not read in full (MAX_QA_ENTITIES, or a live export "
     "whose per-layout counts differ from AutoCAD's)",

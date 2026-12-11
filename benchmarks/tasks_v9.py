@@ -77,7 +77,7 @@ generalises those kills (and can kill at a named in-process barrier).
   double entry's own row; the broken-input twin draws a size between two rows
   (or past the only one) and must be refused by name with nothing drawn. With
   no table filled - 1.8.0 ships none, the licensed copies were not at hand -
-  the task is ``not_run`` naming the tables deferred to 1.8.1, never a vacuous
+  the task is ``not_run`` naming the tables deferred to 1.9.0, never a vacuous
   pass. It runs through the backend contract, so it is not headless-only.
 * ``dwg_headless_roundtrip`` (K1, reliability) - a DWG (the bundled
   ``templates/iso_a3_mech.dwt`` under a ``.dwg`` name: a DWT is a DWG

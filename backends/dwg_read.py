@@ -38,7 +38,7 @@ The accoreconsole rules (security - the process is a full AutoCAD engine):
   while a killed console still holds it - and one a killed server left behind
   is swept on the next conversion once it is an hour old.
 
-Export to DWG and AUDIT through accoreconsole are 1.8.1, not here.
+Export to DWG and AUDIT through accoreconsole are 1.9.0, not here.
 """
 
 from __future__ import annotations

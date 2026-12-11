@@ -7,7 +7,7 @@ printed standard and nothing else. Their rows live in two independent entries,
 Python dicts the modules read are generated from them into ``_rows.py`` by
 ``scripts/build_standards.py``. This build ships **no row** of any of them -
 the licensed copies were not at hand - so every lookup is refused by name and
-every table is reported deferred to 1.8.1.
+every table is reported deferred to 1.9.0.
 
 What is pinned here works for whatever rows exist, so the same tests hold the
 day a table is filled: both entries agree, ``_rows.py`` is their rendering, a
@@ -130,7 +130,7 @@ def test_build_standards_check_passes_on_the_committed_tree(capsys):
     for name in deferred_tables():
         assert name in out
     if deferred_tables():
-        assert "deferred to 1.8.1" in out
+        assert "deferred to 1.9.0" in out
 
 
 def test_the_modules_read_their_rows_only_from_the_generated_tables():
@@ -167,7 +167,7 @@ def test_a_filled_table_names_its_source_and_two_people_an_empty_one_is_deferred
         assert record["coverage"]["status"] == "no rows transcribed"
         assert record["transcriber"] is None and record["reviewer"] is None
         assert name in deferred_tables()
-        assert name in deferred_message() and "1.8.1" in deferred_message()
+        assert name in deferred_message() and "1.9.0" in deferred_message()
 
 
 @pytest.mark.parametrize("name", B40)
@@ -233,7 +233,7 @@ def test_an_empty_table_refuses_by_name_and_says_what_to_transcribe(name, call, 
     for word in words:
         assert word in message
     assert "no rows are transcribed" in message
-    assert "1.8.1" in message
+    assert "1.9.0" in message
     assert "Nothing is interpolated" in message
 
 
@@ -603,7 +603,7 @@ def test_the_probe_picks_a_listed_size_and_one_to_refuse(synthetic_registry):
     assert ring["draw"] == ("ring_groove", {"kind": "shaft", "standard": "DIN 471", "d": 10.0})
     centre = probe("DIN 332-B")
     assert (centre["refused_size"], centre["refusal"]) == (3.0, "outside_coverage")
-    with pytest.raises(ValueError, match="deferred to 1.8.1"):
+    with pytest.raises(ValueError, match="deferred to 1.9.0"):
         probe("DIN 472")
 
 
@@ -640,7 +640,7 @@ async def test_the_v9_task_is_not_run_naming_every_deferred_table_never_a_vacuou
         pytest.skip("a B40 table has rows; the task runs instead")
     result = await _run_v9_task(tmp_path)
     assert result.status == "not_run", result
-    assert "deferred to 1.8.1" in result.message
+    assert "deferred to 1.9.0" in result.message
     for name in B40:
         assert name in result.message
     assert result.metrics["deferred_refused_by_name"] == dict.fromkeys(B40, True)

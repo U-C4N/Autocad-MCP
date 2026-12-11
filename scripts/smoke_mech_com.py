@@ -16,7 +16,7 @@ path. The whole track goes through the same code the tools call:
     B40 tables (1.8-22): one std_feature_draw per DIN 471 / 472, DIN 509,
       DIN 332-1 and ISO 3601-2 table that has transcribed rows, in a document
       of its own, plus a size between two rows refused by name; a table with
-      no rows is skipped with a message naming it (deferred to 1.8.1), never
+      no rows is skipped with a message naming it (deferred to 1.9.0), never
       run - 1.8.0 ships none, so the stage adds no check until one is filled.
 
 Checks: the section view omitted nothing; the part was dimensioned; the bolt

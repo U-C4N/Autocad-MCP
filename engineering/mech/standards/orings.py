@@ -16,7 +16,7 @@ each with its own coverage: ``ROWS_RADIAL_STATIC`` (registered as
 double entry ``engineering/mech/standards/data/iso3601_2.{a,b}.json``, generated
 into ``_rows.py`` by ``scripts/build_standards.py``. **This build ships no row
 of either table**: the licensed copy was not at hand, so both are deferred to
-1.8.1 by name and every lookup is refused - the groove width and depth decide
+1.9.0 by name and every lookup is refused - the groove width and depth decide
 whether the seal works, and they are never written from memory or from a seal
 maker's catalogue.
 
@@ -48,6 +48,7 @@ from engineering.mech.standards import (
     row_count,
 )
 from engineering.mech.standards._rows import TABLES
+from engineering.mech.standards.transcription import DEFERRED_RELEASE
 
 _NOT_TRANSCRIBED = " - NOT TRANSCRIBED in this build"
 _SOURCE_RADIAL_STATIC = "ISO 3601-2:2016, Tables 1-2 (radial static housings)"
@@ -105,7 +106,8 @@ def oring_groove_dims(cord: float, kind: str = "radial") -> dict:
     name = TABLE_BY_KIND[key]
     if not row_count(name):
         raise ValueError(
-            f"{name}: no rows are transcribed in this build (deferred to 1.8.1, awaiting the "
+            f"{name}: no rows are transcribed in this build "
+            f"(deferred to {DEFERRED_RELEASE}, awaiting the "
             f"licensed copy), so no {key} housing can be looked up for a {float(cord):g} mm "
             f"cord. Pass b and h explicitly, or transcribe {_BASE[key]} into "
             "engineering/mech/standards/data/iso3601_2.a.json and .b.json (see orings.py). "

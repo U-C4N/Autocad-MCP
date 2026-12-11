@@ -12,7 +12,7 @@ COVERAGE
 Rows come only from the double entry ``engineering/mech/standards/data/
 din471.{a,b}.json`` and ``din472.{a,b}.json``, generated into ``_rows.py`` by
 ``scripts/build_standards.py``. **This build ships no row of either table**: the
-licensed copies were not at hand, so both are deferred to 1.8.1 by name and
+licensed copies were not at hand, so both are deferred to 1.9.0 by name and
 every lookup is refused - the groove diameter is the number a wrong drawing gets
 wrong, and it is never written from memory or from a ring maker's catalogue.
 
@@ -43,6 +43,7 @@ from engineering.mech.standards import (
     row_count,
 )
 from engineering.mech.standards._rows import TABLES
+from engineering.mech.standards.transcription import DEFERRED_RELEASE
 
 _NOT_TRANSCRIBED = " - NOT TRANSCRIBED in this build"
 _SOURCE_471 = "DIN 471:2011-04, Table 1 (shafts)"
@@ -90,7 +91,8 @@ def ring_groove_dims(standard: str, d: float) -> dict:
     stem, source = _DATA[key]
     if not row_count(key):
         raise ValueError(
-            f"{key}: no rows are transcribed in this build (deferred to 1.8.1, awaiting the "
+            f"{key}: no rows are transcribed in this build "
+            f"(deferred to {DEFERRED_RELEASE}, awaiting the "
             f"licensed copy), so no groove can be looked up for d = {float(d):g} mm. Pass m "
             f"and d2 explicitly, or transcribe {source} into "
             f"engineering/mech/standards/data/{stem}.a.json and .b.json (see rings.py). "

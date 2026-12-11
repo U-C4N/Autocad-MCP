@@ -635,6 +635,9 @@ async def test_tool_group_sizes_are_unchanged():
     joined SECTION 10, tagged `transaction` beside the rollback tools, and 6 -> 7
     when `drawing_history` (1.8-10, the journal read as a value history) joined
     them, tagged `transaction` too: 257 tools.
+
+    1.8.1 adds `nest_parts` (the cutting layout on stock sheets) to
+    `mechanical` (15 -> 16): 258 tools.
     """
     sizes = {label: len(names) for label, names in (await server._tool_groups()).items()}
     assert sizes == {
@@ -652,7 +655,7 @@ async def test_tool_group_sizes_are_unchanged():
         "environment": 22,
         "layers": 16,  # + layer_rename, layer_merge (1.8-12)
         "layouts": 12,
-        "mechanical": 15,  # + mech_part_revise (1.8-19)
+        "mechanical": 16,  # + mech_part_revise (1.8-19), nest_parts (1.8.1)
         "page_setup": 6,
         "pid": 10,  # + pid_project (1.8-21)
         "plant": 2,
@@ -667,4 +670,4 @@ async def test_tool_group_sizes_are_unchanged():
         "validation": 1,
         "view": 4,
     }
-    assert sum(sizes.values()) == 257
+    assert sum(sizes.values()) == 258

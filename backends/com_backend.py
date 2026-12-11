@@ -9975,7 +9975,7 @@ class ComBackend(ComCheckpoints, AutoCADBackend):
         size = check_max_px(max_px)
         if overlay_handles:
             # Same boundary as view_screenshot_grounded; labels on the export
-            # render are 1.8.1 (highlighting) scope.
+            # render are 1.9.0 (highlighting) scope.
             raise UnsupportedCapabilityError(
                 "handle_overlay",
                 "view_render: the live backend does not label handles on its images. "

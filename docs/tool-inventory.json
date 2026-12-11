@@ -1,9 +1,9 @@
 {
   "_comment": "GENERATED FILE - do not edit by hand. Derived from the live FastMCP component registry; regenerate with `python scripts/generate_tool_inventory.py`.",
   "schema_version": 2,
-  "package_version": "1.8.0",
+  "package_version": "1.8.1",
   "totals": {
-    "tools": 257,
+    "tools": 258,
     "resources": 13,
     "prompts": 5,
     "groups": 28
@@ -23,7 +23,7 @@
     "environment": 22,
     "layers": 16,
     "layouts": 12,
-    "mechanical": 15,
+    "mechanical": 16,
     "page_setup": 6,
     "pid": 10,
     "plant": 2,
@@ -4504,6 +4504,23 @@
       "annotations": {
         "title": "Styles: List Multileader Styles",
         "readOnlyHint": true
+      }
+    },
+    {
+      "name": "nest_parts",
+      "group": "mechanical",
+      "cost": "mutate",
+      "summary": "Nest the drawing's parts on stock sheets (e.g. 3000 x 1500) with the least scrap.",
+      "acad": [],
+      "synonyms": [
+        "nesting"
+      ],
+      "tags": [
+        "create",
+        "mech"
+      ],
+      "annotations": {
+        "title": "Mechanical: Nest Parts on Sheets"
       }
     },
     {

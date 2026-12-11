@@ -9,7 +9,7 @@ COVERAGE
 Rows come only from the double entry ``engineering/mech/standards/data/
 din332_1.{a,b}.json``, generated into ``_rows.py`` by
 ``scripts/build_standards.py``. **This build ships no row**: the licensed copy
-was not at hand, so forms A and B are deferred to 1.8.1 by name and every
+was not at hand, so forms A and B are deferred to 1.9.0 by name and every
 lookup is refused. Form R is not drawn by this build at all: its profile is an
 arc form whose radius is not transcribed here, and it is refused outright
 rather than approximated by the straight 60 degree cone of forms A and B.
@@ -40,6 +40,7 @@ from engineering.mech.standards import (
     row_count,
 )
 from engineering.mech.standards._rows import TABLES
+from engineering.mech.standards.transcription import DEFERRED_RELEASE
 
 _BASE_SOURCE = "DIN 332-1:1986-04, Table 1 (forms A and B)"
 _NOT_TRANSCRIBED = " - NOT TRANSCRIBED in this build"
@@ -90,7 +91,8 @@ def centre_hole_dims(form: str, size: float) -> dict:
     name = _NAMES[key]
     if not row_count(name):
         raise ValueError(
-            f"DIN 332 form {key}: no rows are transcribed in this build (deferred to 1.8.1, "
+            f"DIN 332 form {key}: no rows are transcribed in this build "
+            f"(deferred to {DEFERRED_RELEASE}, "
             f"awaiting the licensed copy), so no centre hole can be looked up for d1 = "
             f"{float(size):g} mm. Pass d1, d2 (and d3 for form B) and t explicitly, or "
             f"transcribe {_BASE_SOURCE} into engineering/mech/standards/data/"

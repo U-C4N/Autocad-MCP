@@ -2454,7 +2454,7 @@ class AutoCADMCPProAdapter(BenchmarkAdapter):
         path takes, is looked up instead); the twin draws a size between its two
         smallest rows - or past the only one - and must be refused naming the
         table, with the entity count unchanged. With no table filled the task is
-        ``not_run`` naming every table deferred to 1.8.1 - never a vacuous pass -
+        ``not_run`` naming every table deferred to 1.9.0 - never a vacuous pass -
         and its metrics still record that each deferred table refuses by name.
         """
         from engineering.mech.standards import lookup
