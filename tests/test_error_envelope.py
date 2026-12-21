@@ -541,10 +541,13 @@ async def test_a_malformed_operation_id_carries_the_envelope(client):
 @pytest.mark.asyncio
 async def test_the_wire_text_is_byte_for_byte_what_it_was(client, tmp_path):
     """The prose a 1.7 client read, measured on 1.7.0 before the change."""
-    result, _ = await _error(client, "entity_get", {"handle": "FFFFFF"})
+    result, payload = await _error(client, "entity_get", {"handle": "FFFFFF"})
     assert result.content[0].text == (
         "Internal error: Error calling tool 'entity_get': Entity with handle 'FFFFFF' not found."
     )
+    # AC2: the suggestion rides in the structured content only; the text is unchanged.
+    assert [row["tool"] for row in payload["next"]] == ["entity_list"]
+    assert len(result.content) == 1
     result, _ = await _error(client, "system_run_command", {"command": "_.ERASE"})
     assert result.content[0].text.startswith("Internal error: Command rejected: ERASE is a")
     result, payload = await _error(client, "drawing_save_as", {"path": str(tmp_path / "x.dwg")})

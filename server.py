@@ -933,7 +933,7 @@ class CapabilityRefusalMiddleware(Middleware):
         try:
             return await call_next(context)
         except Exception as exc:
-            return _error_envelope(context, exc)
+            return await _with_next_calls(context, _error_envelope(context, exc))
 
 
 #: The kinds whose 1.7 envelope carried the sentence as ``error`` and as the
@@ -1002,6 +1002,53 @@ def _error_envelope(context, exc: BaseException) -> ToolResult:
     else:
         content = _wire_text(context, exc)
     return ToolResult(content=content, structured_content=payload, is_error=True)
+
+
+async def _callable_here(name: str) -> bool:
+    """True when this client can call ``name`` now: registered and visible
+    (``mcp.get_tool`` answers None for a tool the profile / packs hide) and not
+    refused by the tool policy - the filter ``_command_alternatives`` applies."""
+    try:
+        tool = await mcp.get_tool(name)
+    except Exception:
+        return False
+    if tool is None:
+        return False
+    return _policy_refusal(name, tool) is None
+
+
+async def _with_next_calls(context, result: ToolResult) -> ToolResult:
+    """``result`` with ``next: [{tool, args_patch, why}]`` in its structured
+    content (AC2), when the kind has a suggestion this client can call.
+
+    The text content is never touched. The suggestion names the tool the call
+    really ran (``call_tool``'s target in search mode). Evidence for an error,
+    so it never raises: a failure leaves the envelope as it was.
+    """
+    try:
+        payload = result.structured_content
+        if not isinstance(payload, dict):
+            return result
+        arguments = dict(getattr(context.message, "arguments", None) or {})
+        tool = _effective_tool(context.message.name, arguments)
+        args = arguments.get("arguments") if tool != context.message.name else arguments
+        from engineering.errors import next_calls  # local: the import list is a merge hotspot
+
+        fields = {k: v for k, v in payload.items() if k not in ("kind", "message")}
+        suggested = next_calls(
+            str(payload.get("kind")), fields, tool, args if isinstance(args, dict) else None
+        )
+        kept = [row for row in suggested if await _callable_here(row["tool"])]
+        if not kept:
+            return result
+        return ToolResult(
+            content=result.content,
+            structured_content={**payload, "next": kept},
+            is_error=True,
+        )
+    except Exception as exc:  # a suggestion is never worth failing an error over
+        log.debug("next calls for %s: %s", getattr(context.message, "name", "?"), exc)
+        return result
 
 
 def _journal_refusal(context, kind: str, text: str, fields: dict) -> ToolResult:

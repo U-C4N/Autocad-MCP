@@ -81,6 +81,7 @@ __all__ = [
     "describe",
     "document_changed_of",
     "gate_failure_payload",
+    "next_calls",
     "quarantine_of",
     "refusal_kind",
     "refusal_message",
@@ -1101,3 +1102,86 @@ def classify(exc: BaseException) -> dict:
         # DXFKeyError for a missing table entry) is a failed operation, not a bug.
         return {"kind": "internal", "message": message}
     return {"kind": "failed", "message": message}
+
+
+# ---------------------------------------------------------------------------
+# The next call (AC2): what an error envelope suggests doing about it
+# ---------------------------------------------------------------------------
+
+#: kind -> (tool, args_patch, why) for the kinds whose remedy is one cheap read.
+#: Every tool here has a ``read`` or ``safe`` cost card (a test holds that).
+#: ``stale_revision`` is not here: its remedy is the refused tool itself
+#: (``next_calls``). A kind absent from both suggests nothing - notably
+#: ``policy_refused``, whose ``alternatives`` already name what to call.
+NEXT_CALLS: dict[str, tuple[str, dict, str]] = {
+    "unknown_handle": (
+        "entity_list",
+        {},
+        "A handle names no entity; list the drawing's live handles and call again with one.",
+    ),
+    "not_found": (
+        "entity_list",
+        {},
+        "The entity is gone; list the drawing's live handles and call again with one.",
+    ),
+    "active_document_changed": (
+        "document_list",
+        {},
+        "Another document is active; list the open documents, then document_activate the bound one.",
+    ),
+    "cad_not_running": (
+        "system_launch",
+        {},
+        "AutoCAD is not running; attach to it or start it, then call again.",
+    ),
+    "application_busy": (
+        "system_status",
+        {},
+        "AutoCAD is busy (the operator may be in a command); check the connection, then call again.",
+    ),
+    "cad_connection_lost": (
+        "system_status",
+        {},
+        "The connection to AutoCAD dropped; check the connection and the call's record first.",
+    ),
+}
+
+
+def next_calls(kind: str, fields: dict, tool: str, args: dict | None) -> list[dict]:
+    """The calls an error of ``kind`` suggests: ``[{tool, args_patch, why}]``.
+
+    Pure: ``fields`` are the envelope's own fields (``classify``'s extras),
+    ``tool`` the tool the call really ran (``call_tool``'s target when
+    proxied) and ``args`` its arguments. A ``stale_revision`` retries ``tool``
+    itself - with ``expected_revision`` set to the revision the document now
+    holds, or as a dry run when the refusal names preconditions that changed
+    (a new preview is the only honest way to learn their new fingerprints).
+    The caller filters out a tool its client cannot call.
+    """
+    fields = fields or {}
+    if kind == "stale_revision":
+        if fields.get("changed"):
+            return [
+                {
+                    "tool": tool,
+                    "args_patch": {"dry_run": True},
+                    "why": "Preconditions changed since the preview; run the dry run "
+                    "again and apply its new preview.",
+                }
+            ]
+        actual = fields.get("actual_revision")
+        if actual is None:
+            return []
+        return [
+            {
+                "tool": tool,
+                "args_patch": {"expected_revision": actual},
+                "why": f"The document is at revision {actual} now; check the change "
+                "still applies, then call again with that revision.",
+            }
+        ]
+    entry = NEXT_CALLS.get(kind)
+    if entry is None:
+        return []
+    name, patch, why = entry
+    return [{"tool": name, "args_patch": dict(patch), "why": why}]
