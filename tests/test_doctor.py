@@ -73,10 +73,17 @@ def _ours(command: str | None = None, **extra) -> dict:
 
 
 def _all_five(home: Path) -> None:
-    _write(
-        home / "AppData" / "Roaming" / "Claude" / "claude_desktop_config.json",
-        json.dumps({"mcpServers": {"acad": _ours()}}),
-    )
+    # Claude Desktop's folder depends on the platform (doctor._client_files):
+    # %APPDATA% on Windows, Application Support on macOS, ~/.config elsewhere.
+    for root in (
+        home / "AppData" / "Roaming",
+        home / "Library" / "Application Support",
+        home / ".config",
+    ):
+        _write(
+            root / "Claude" / "claude_desktop_config.json",
+            json.dumps({"mcpServers": {"acad": _ours()}}),
+        )
     _write(home / ".claude.json", json.dumps({"mcpServers": {"acad": _ours()}}))
     _write(home / ".cursor" / "mcp.json", json.dumps({"mcpServers": {"acad": _ours()}}))
     exe = sys.executable.replace("\\", "\\\\")
