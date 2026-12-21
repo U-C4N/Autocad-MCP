@@ -103,6 +103,19 @@ class DimensionContract(ABC):
         ...
 
     @abstractmethod
+    async def dimension_tolerance_format(self, handle: str) -> dict | None:
+        """The DIMENSION's effective tolerance format, ``{dimtdec, dimtzin}``.
+
+        Read-only (never in ``_MUTATING_METHODS``): headlessly its override,
+        else its dimension style, as ezdxf's renderer reads them (DIMTDEC 2 and
+        DIMTZIN 0 when neither stores one); live ``TolerancePrecision`` and the
+        two tolerance zero-suppression flags (leading 4, trailing 8) in one
+        job. None when the handle is not a readable DIMENSION. The dimension
+        tools format their reported deviation texts with it.
+        """
+        ...
+
+    @abstractmethod
     async def dimension_diameter(
         self,
         x1: float,

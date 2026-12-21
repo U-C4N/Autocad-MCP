@@ -90,6 +90,13 @@ TOL_LOWER_DESCRIPTION = (
 )
 
 
+#: What ezdxf's renderer reads for a DIMENSION whose style and override omit
+#: DIMTDEC / DIMTZIN (``ezdxf.render.dim_base``), and the report's fallback when
+#: the drawn dimension's tolerance format cannot be read.
+_DEFAULT_TDEC = 2
+_DEFAULT_TZIN = 0
+
+
 def deviation_texts(
     tol_upper: float,
     tol_lower: float,
@@ -125,25 +132,41 @@ def deviation_report(
     tol_mode: str,
     *,
     fit_given: bool = False,
+    fmt: dict | None = None,
 ) -> tuple[dict | None, list[str]]:
     """Return ``(tolerance, warnings)`` for a dimension tool's result.
 
-    ``tolerance`` is ``{mode, upper, lower, upper_text, lower_text}`` in
-    deviation mode, else None. A negative ``tol_lower`` the caller typed (no
-    ``fit``) is kept - p6-style fits need it - and warned about, because it
-    prints a plus sign.
+    ``tolerance`` is ``{mode, upper, lower, upper_text, lower_text,
+    precision_source}`` in deviation mode, else None. ``fmt`` is the drawn
+    dimension's effective ``{dimtdec, dimtzin}`` (``dimension_tolerance_format``):
+    the texts are formatted at it and ``precision_source`` is ``"dimension"``;
+    without it (unreadable) they use DIMTDEC 2 / DIMTZIN 0 and say
+    ``"default"``. A negative ``tol_lower`` the caller typed (no ``fit``) is
+    kept - p6-style fits need it - and warned about, because it prints a plus
+    sign.
     """
     if (tol_mode or "none").strip().lower() != "deviation":
         return None, []
     if tol_upper is None or tol_lower is None:
         return None, []
-    upper_text, lower_text = deviation_texts(tol_upper, tol_lower)
+    decimals, suppress_zeros, source = _DEFAULT_TDEC, _DEFAULT_TZIN, "default"
+    if fmt is not None:
+        try:
+            decimals = int(fmt["dimtdec"])
+            suppress_zeros = int(fmt["dimtzin"])
+            source = "dimension"
+        except (KeyError, TypeError, ValueError):
+            decimals, suppress_zeros = _DEFAULT_TDEC, _DEFAULT_TZIN
+    upper_text, lower_text = deviation_texts(
+        tol_upper, tol_lower, decimals=decimals, suppress_zeros=suppress_zeros
+    )
     tolerance = {
         "mode": "deviation",
         "upper": float(tol_upper),
         "lower": float(tol_lower),
         "upper_text": upper_text,
         "lower_text": lower_text,
+        "precision_source": source,
     }
     warnings: list[str] = []
     if not fit_given and float(tol_lower) < 0:

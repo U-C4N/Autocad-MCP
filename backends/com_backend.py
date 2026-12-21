@@ -905,6 +905,29 @@ def _handle_to_object(doc, handle):
         raise EntityNotFoundError(handle) from exc
 
 
+#: DIMTZIN's bits for the two tolerance zero-suppression flags ActiveX exposes.
+_DIMTZIN_LEADING = 4
+_DIMTZIN_TRAILING = 8
+
+
+def _tolerance_format_of(dim) -> dict | None:
+    """An AcadDimension's ``{dimtdec, dimtzin}`` (COM thread), or None.
+
+    ``TolerancePrecision`` is DIMTDEC (``AcDimPrecision`` 0-8);
+    ``ToleranceSuppressLeadingZeros`` / ``ToleranceSuppressTrailingZeros``
+    are DIMTZIN's 4 and 8 bits. An object without them is not a dimension.
+    """
+    try:
+        decimals = int(dim.TolerancePrecision)
+        leading = bool(dim.ToleranceSuppressLeadingZeros)
+        trailing = bool(dim.ToleranceSuppressTrailingZeros)
+    except Exception as exc:  # noqa: BLE001 - unreadable is None
+        _reraise_if_connection_lost(exc)
+        return None
+    zin = (_DIMTZIN_LEADING if leading else 0) | (_DIMTZIN_TRAILING if trailing else 0)
+    return {"dimtdec": decimals, "dimtzin": zin}
+
+
 def _job_named(job, method: str):
     """``job`` reported under ``method`` (1.8-23's create job builders).
 
@@ -3225,8 +3248,11 @@ def _created_rows(found) -> tuple[list[str], list[dict]]:
 
 
 #: The ``_mutating`` call running in this task: ``_run`` marks it ``reached``
-#: when it hands a job to the COM thread. A task copies the context, so a
-#: ``gather``-ed sub-call marks the same holder.
+#: when it hands a job to the COM thread, and ``document`` once a job of the
+#: call passed the bound-document guard (``_JobGuard.reached``), on failure
+#: too - a sliced bulk call (1.8-23) whose later job drops before its own
+#: guard has still written through an earlier one (AC13). A task copies the
+#: context, so a ``gather``-ed sub-call marks the same holder.
 _MUTATION_PROBE: contextvars.ContextVar[dict | None] = contextvars.ContextVar(
     "acadmcp_mutation_probe", default=None
 )
@@ -3268,7 +3294,7 @@ def _mutating(method):
 
     @functools.wraps(method)
     async def wrapper(self, *args, **kwargs):
-        probe = {"reached": False}
+        probe = {"reached": False, "document": False}
         outer = _MUTATION_PROBE.get()
         token = _MUTATION_PROBE.set(probe)
         refused = False
@@ -3287,6 +3313,8 @@ def _mutating(method):
             _MUTATION_PROBE.reset(token)
             if probe["reached"] and outer is not None:
                 outer["reached"] = True  # a nested mutating call reached AutoCAD for both
+            if probe["document"] and outer is not None:
+                outer["document"] = True
             if probe["reached"] and not refused:
                 self._bump_revision()
 
@@ -4074,7 +4102,8 @@ class ComBackend(ComCheckpoints, AutoCADBackend):
         started = time.time()
         document = self._document_label()
         guard = _JobGuard(self)
-        mutating = _MUTATION_PROBE.get() is not None
+        probe = _MUTATION_PROBE.get()
+        mutating = probe is not None
         # B12: a thread pool copies no context, so the operation id travels into
         # the STA job explicitly - code on the COM thread and the call_outcomes
         # rows below see the id the caller runs under.
@@ -4119,9 +4148,15 @@ class ComBackend(ComCheckpoints, AutoCADBackend):
             self._retire_snapshot()
         future = asyncio.wrap_future(work, loop=loop)
         try:
-            if timeout > 0:
-                return await asyncio.wait_for(future, timeout=timeout)
-            return await future
+            try:
+                if timeout > 0:
+                    return await asyncio.wait_for(future, timeout=timeout)
+                return await future
+            finally:
+                # AC13: the call reached the document once any of its jobs did
+                # (read after each job, on failure too).
+                if probe is not None and guard.reached:
+                    probe["document"] = True
         except asyncio.CancelledError:
             # B01: one STA thread, FIFO, so a cancelled call cannot overlap the
             # next one — but whether it ran matters to Task 10's
@@ -4192,7 +4227,9 @@ class ComBackend(ComCheckpoints, AutoCADBackend):
                 # had passed the bound-document guard may have landed.
                 _drop_app()
                 self._connected = False
-                state = "unknown_commit" if (mutating and guard.reached) else "refused"
+                # AC13: this job, or an earlier job of the same sliced call.
+                reached = guard.reached or bool(probe and probe.get("document"))
+                state = "unknown_commit" if (mutating and reached) else "refused"
                 detail = e.args[1] if len(e.args) > 1 and e.args[1] else None
                 raise CadConnectionLostError(hr, detail, record_state=state) from None
             message = f"AutoCAD COM error ({hr:#010x}): {e.args[1] if len(e.args) > 1 else e}"
@@ -10583,6 +10620,21 @@ class ComBackend(ComCheckpoints, AutoCADBackend):
         await self._run(_sync)
         after = await self._dimension_display(targets)
         return _rerender_report(targets, before, after)
+
+    async def dimension_tolerance_format(self, handle: str) -> dict | None:
+        # Read-only: one job, never in _MUTATING_METHODS.
+        def _sync():
+            doc = _acad_doc()
+            try:
+                return _tolerance_format_of(_handle_to_object(doc, str(handle)))
+            except EntityNotFoundError:
+                return None
+            except Exception as exc:  # noqa: BLE001 - unreadable is None
+                _reraise_if_connection_lost(exc)
+                log.debug("dimension_tolerance_format(%s): %s", handle, exc)
+                return None
+
+        return await self._run(_sync)
 
     async def dimstyle_modify(
         self, name: str, values: dict, rerender: bool = True, force: bool = False

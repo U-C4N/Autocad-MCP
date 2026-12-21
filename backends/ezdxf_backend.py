@@ -6786,6 +6786,28 @@ class EzdxfBackend(EzdxfCheckpoints, EzdxfChangeSets, AutoCADBackend):
 
         return await self._async(_sync)
 
+    async def dimension_tolerance_format(self, handle: str) -> dict | None:
+        def _sync():
+            try:
+                ent = self._get_entity(str(handle))
+            except Exception:  # noqa: BLE001 - unreadable is None, never a failure
+                return None
+            if ent.dxftype() != "DIMENSION":
+                return None
+            try:
+                # DimStyleOverride: the entity's own override, else its style;
+                # the defaults are the ones ezdxf's renderer draws with.
+                override = ent.override()
+                return {
+                    "dimtdec": int(override.get("dimtdec", 2)),
+                    "dimtzin": int(override.get("dimtzin", 0)),
+                }
+            except Exception as exc:  # noqa: BLE001 - evidence only
+                log.debug("dimension_tolerance_format(%s): %s", handle, exc)
+                return None
+
+        return await self._async(_sync)
+
     # ── entity modification ───────────────────────────────────────────────────
 
     def _get_entity(self, handle: str):

@@ -3175,15 +3175,37 @@ def _fit_to_tolerances(
     )
 
 
-def _with_tolerance(
+async def _with_tolerance(
+    ctx: Context,
     out: dict,
     tol_upper: float | None,
     tol_lower: float | None,
     tol_mode: str,
     fit: str | None,
 ) -> dict:
-    """Add the drawn deviation texts and the #24 sign warning to a dimension result."""
-    tolerance, warnings = deviation_report(tol_upper, tol_lower, tol_mode, fit_given=bool(fit))
+    """Add the drawn deviation texts and the #24 sign warning to a dimension result.
+
+    AC14: the texts follow the created dimension's own DIMTDEC / DIMTZIN, read
+    back with the read-only ``dimension_tolerance_format``; an unreadable one
+    (None, or a reader that failed) formats at DIMTDEC 2 / DIMTZIN 0 and says
+    ``precision_source: "default"``. The dimension is drawn either way.
+    """
+    fmt = None
+    if (
+        isinstance(out, dict)
+        and out.get("handle")
+        and (tol_mode or "none").strip().lower() == "deviation"
+        and tol_upper is not None
+        and tol_lower is not None
+    ):
+        try:
+            fmt = await _backend(ctx).dimension_tolerance_format(str(out["handle"]))
+        except Exception as exc:  # noqa: BLE001 - a report detail, never the call's failure
+            log.debug("dimension_tolerance_format(%s): %s", out.get("handle"), exc)
+            fmt = None
+    tolerance, warnings = deviation_report(
+        tol_upper, tol_lower, tol_mode, fit_given=bool(fit), fmt=fmt
+    )
     if tolerance is not None and isinstance(out, dict):
         out["tolerance"] = tolerance
         if warnings:
@@ -3248,7 +3270,7 @@ async def dimension_linear(
         tol_mode,
         text_override,
     )
-    return _with_tolerance(_dc(result), tol_upper, tol_lower, tol_mode, fit)
+    return await _with_tolerance(ctx, _dc(result), tol_upper, tol_lower, tol_mode, fit)
 
 
 @cad_tool(summary="Dimension the true distance between two points, along a slope.", cost="mutate")
@@ -3342,7 +3364,7 @@ async def dimension_radius(
         tol_mode,
         text_override,
     )
-    return _with_tolerance(_dc(result), tol_upper, tol_lower, tol_mode, fit)
+    return await _with_tolerance(ctx, _dc(result), tol_upper, tol_lower, tol_mode, fit)
 
 
 @cad_tool(
@@ -3396,7 +3418,7 @@ async def dimension_diameter(
         tol_mode,
         text_override,
     )
-    return _with_tolerance(_dc(result), tol_upper, tol_lower, tol_mode, fit)
+    return await _with_tolerance(ctx, _dc(result), tol_upper, tol_lower, tol_mode, fit)
 
 
 # ---------------------------------------------------------------------------
