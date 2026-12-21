@@ -42,7 +42,7 @@ from engineering.errors import (
 from engineering.measure import is_self_intersecting, polygon_area_perimeter
 from security import sanitize_macro_argument, sanitize_symbol_name, validate_path
 
-from . import lineage, message_filter, ocs
+from . import lineage, message_filter, ocs, seat
 from .atomic_write import atomic_write_dxf, file_sha256, resolve_pending
 from .base import (
     AutoCADBackend,
@@ -606,7 +606,24 @@ def _app_identity(app) -> tuple:
                 log.debug("GetWindowThreadProcessId(%s) failed: %s", hwnd, exc)
         identity = ("hwnd", hwnd, pid)
     _COM_STATE["app_identity"] = (app, identity)
+    # #28: the first attach to this AutoCAD, now that its process id is known:
+    # register this server on its seat (once per AutoCAD; never fails a call).
+    if identity[0] == "hwnd" and identity[2] is not None:
+        seat.register_once(identity[2])
     return identity
+
+
+def _attached_acad_pid() -> int | None:
+    """The process id of the AutoCAD this process is attached to, from the
+    identity ``_app_identity`` cached (None before the first attach, or when
+    the window's process could not be read). Reads no COM: any thread."""
+    cached = _COM_STATE.get("app_identity")
+    if cached is None:
+        return None
+    identity = cached[1]
+    if identity and identity[0] == "hwnd" and len(identity) > 2:
+        return identity[2]
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -4185,6 +4202,19 @@ class ComBackend(ComCheckpoints, AutoCADBackend):
             if isinstance(info, tuple) and len(info) > 2 and info[2]:
                 message += f" ({info[2]})"
             raise RuntimeError(message) from e
+
+    def seat_report(self) -> dict | None:
+        """#28: who else is attached to this AutoCAD (``backends/seat.py``).
+
+        ``{acad_pid, servers, shared, others}`` for the AutoCAD whose identity
+        the first attach cached, or None before it (or when its process id
+        could not be read). Reads no COM, so it costs no STA job and answers
+        while a call is abandoned."""
+        try:
+            return seat.seat_report(_attached_acad_pid())
+        except Exception as exc:  # noqa: BLE001 - evidence, never a reason to fail
+            log.debug("seat_report: %s", exc)
+            return None
 
     def abandoned_job(self) -> dict | None:
         """The call abandoned at ``COM_CALL_TIMEOUT`` that AutoCAD still runs (#27).
@@ -10233,6 +10263,7 @@ class ComBackend(ComCheckpoints, AutoCADBackend):
         def _sync():
             try:
                 app = _acad_app()
+                _app_identity(app)  # #28: registers this server on the seat
                 version = app.Version
                 doc_count = app.Documents.Count
                 active = app.ActiveDocument if doc_count > 0 else None

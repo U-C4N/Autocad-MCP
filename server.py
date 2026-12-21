@@ -58,6 +58,7 @@ from engineering.errors import (
     ApplicationBusyError,
     CommandRefusedError,
     GateFailure,
+    SeatSharedError,
     annotate,
     capability_of,
     cause_chain,
@@ -482,6 +483,8 @@ _STATE_OF_KIND = {
     # #29: the expression ran and raised / AutoCAD never ran it.
     "lisp_runtime_error": "failed",
     "lisp_not_executed": "refused",
+    # #28: CAD_SEAT=guard refused a document switch before any backend call.
+    "seat_shared": "refused",
 }
 
 
@@ -2182,6 +2185,64 @@ async def drawing_info(ctx: Context) -> dict:
     return _dc(result)
 
 
+def _seat_of(backend) -> dict | None:
+    """#28: the backend's seat report (None headless or before the first
+    attach); a failing read is None, never a failed call."""
+    reader = getattr(backend, "seat_report", None)
+    if not callable(reader):
+        return None
+    try:
+        return reader()
+    except Exception as exc:  # noqa: BLE001 - evidence, never a reason to fail
+        log.debug("seat_report: %s", exc)
+        return None
+
+
+def _seat_guard(backend, tool: str) -> dict | None:
+    """#28: run before a document-switching tool touches the backend.
+
+    Another live MCP server attached to the same AutoCAD: under
+    ``CAD_SEAT=guard`` the call is refused ``seat_shared``; under ``warn`` the
+    report is returned for ``_seat_note`` to add to the result. None when the
+    seat is not shared."""
+    report = _seat_of(backend)
+    if not report or not report.get("shared"):
+        return None
+    if config.settings.cad_seat == "guard":
+        raise SeatSharedError(tool, report)
+    return report
+
+
+def _seat_note(result, report: dict | None):
+    """Add ``seat`` and a warning naming the other servers to a result (#28)."""
+    if report is None or not isinstance(result, dict):
+        return result
+    others = list(report.get("others") or [])
+    count = len(others)
+    noun = "server" if count == 1 else "servers"
+    warning = (
+        f"{count} other MCP {noun} (pid {', '.join(str(p) for p in others)}) "
+        f"{'is' if count == 1 else 'are'} attached to this AutoCAD: a document switch "
+        "here makes their next call fail active_document_changed (CAD_SEAT=guard "
+        "refuses it)."
+    )
+    result["seat"] = report
+    result["warnings"] = list(result.get("warnings") or []) + [warning]
+    return result
+
+
+def _bootstrap_failures(lt_status: dict, layer_status: dict) -> list[dict]:
+    """#28: every linetype and layer the bootstrap answered ``failed: ...`` for."""
+    failed: list[dict] = []
+    for kind, statuses in (("linetype", lt_status), ("layer", layer_status)):
+        for name, status in (statuses or {}).items():
+            text = str(status)
+            if text.startswith("failed"):
+                error = text.split(":", 1)[1].strip() if ":" in text else text
+                failed.append({"kind": kind, "name": name, "error": error})
+    return failed
+
+
 @cad_tool(
     summary="Start a drawing: blank with the engineering layers, or from a bundled/own template.",
     cost="mutate",
@@ -2231,6 +2292,7 @@ async def drawing_new(
     from engineering.standards.templates import resolve_template
 
     backend = _backend(ctx)
+    seat_shared = _seat_guard(backend, "drawing_new")
     template_info: dict | None = None
     if template is not None:
         try:
@@ -2264,6 +2326,16 @@ async def drawing_new(
             lt_status = await ensure_standard_linetypes(backend)
             layer_status = await ensure_engineering_layers(backend)
             result["bootstrap"] = {"ok": True, "linetypes": lt_status, "layers": layer_status}
+            # #28: one failed linetype or layer is not a clean bootstrap.
+            failed = _bootstrap_failures(lt_status, layer_status)
+            if failed:
+                result["bootstrap"]["ok"] = False
+                result["bootstrap"]["failed"] = failed
+                result["status"] = "degraded"
+                await ctx.warning(
+                    "Engineering bootstrap incomplete: "
+                    + ", ".join(f"{row['kind']} {row['name']}" for row in failed)
+                )
         except Exception as exc:
             await ctx.warning(f"Engineering bootstrap failed: {exc}")
             result["bootstrap"] = {"ok": False, "error": str(exc)}
@@ -2276,7 +2348,7 @@ async def drawing_new(
                 await anchor()
             except Exception as exc:  # a safety net never fails drawing_new
                 log.warning("drawing_new: S0 not re-anchored after the bootstrap: %s", exc)
-    return result
+    return _seat_note(result, seat_shared)
 
 
 @cad_tool(
@@ -2318,6 +2390,7 @@ async def drawing_open(
     """
     validated = validate_path(path, allow_write=False)
     backend = _backend(ctx)
+    seat_shared = _seat_guard(backend, "drawing_open")
     if _is_dwg_path(str(validated)) and not _backend_supports(backend, "dwg_read"):
         from backends.dwg_read import refusal as _dwg_read_refusal
 
@@ -2331,7 +2404,7 @@ async def drawing_open(
     await ctx.report_progress(100, 100)
     if isinstance(result, dict) and result.get("external_change"):
         _journal_external_edit(ctx, backend, result)
-    return result
+    return _seat_note(result, seat_shared)
 
 
 def _journal_external_edit(ctx: Context, backend, result: dict) -> None:
@@ -7569,6 +7642,8 @@ async def system_status(
             "error_kind": exc.kind,
         }
     status["abandoned_job"] = _abandoned_job_of(b)
+    # #28: other MCP servers attached to this AutoCAD (None headless).
+    status["seat"] = _seat_of(b)
     status["server"] = "AutoCAD MCP Pro"
     if tool_count is not None:
         status["tool_count"] = tool_count
@@ -10760,8 +10835,10 @@ async def document_activate(
     be switched away from — `drawing_new`, `drawing_open` or closing it are
     the ways out. Pack: settings · lean: no.
     """
+    backend = _backend(ctx)
+    seat_shared = _seat_guard(backend, "document_activate")
     await ctx.info(f"Activating document {name_or_path!r}")
-    return await _backend(ctx).document_activate(name_or_path)
+    return _seat_note(await backend.document_activate(name_or_path), seat_shared)
 
 
 @cad_tool(
@@ -10790,10 +10867,12 @@ async def document_close(
     reports. `drawing_close` is the same operation for the active document
     with its 1.4 contract kept. Pack: settings · lean: no.
     """
+    backend = _backend(ctx)
+    seat_shared = _seat_guard(backend, "document_close")
     await ctx.info(
         f"Closing document {name_or_path or '(active)'} (save={save}, discard={discard})"
     )
-    return await _backend(ctx).document_close(name_or_path, save, discard)
+    return _seat_note(await backend.document_close(name_or_path, save, discard), seat_shared)
 
 
 @cad_tool(

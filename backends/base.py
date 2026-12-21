@@ -311,6 +311,12 @@ class AutoCADBackend(
     ``isinstance`` against it is unchanged.
     """
 
+    def seat_report(self) -> dict | None:
+        """#28: ``{acad_pid, servers, shared, others}`` for the AutoCAD this
+        engine is attached to (``backends/seat.py``), or None - always None
+        headless, where no AutoCAD is shared."""
+        return None
+
 
 def shoelace_area(points: list[list[float]]) -> float:
     """Calculate polygon area using the shoelace formula."""

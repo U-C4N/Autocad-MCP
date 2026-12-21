@@ -29,6 +29,11 @@ COM_REFRESH_MODES: tuple[str, ...] = ("auto", "regen")
 #: ``never`` only attaches.
 CAD_LAUNCH_MODES: tuple[str, ...] = ("auto", "never")
 
+#: ``CAD_SEAT`` values (#28); the first is the default. ``warn`` reports another
+#: MCP server attached to the same AutoCAD; ``guard`` refuses the four
+#: document-switching tools while one is.
+CAD_SEAT_MODES: tuple[str, ...] = ("warn", "guard")
+
 
 def parse_cad_launch(raw: str | None) -> str:
     """A ``CAD_LAUNCH`` value; an unknown one is refused by name.
@@ -44,6 +49,23 @@ def parse_cad_launch(raw: str | None) -> str:
         raise ValueError(
             f"CAD_LAUNCH={raw!r} is not a launch mode. Valid values: "
             f"{', '.join(CAD_LAUNCH_MODES)} (default {CAD_LAUNCH_MODES[0]!r})."
+        )
+    return value
+
+
+def parse_cad_seat(raw: str | None) -> str:
+    """A ``CAD_SEAT`` value (#28); an unknown one is refused by name.
+
+    Refused like ``CAD_LAUNCH``: a misspelt ``guard`` falling back to ``warn``
+    would leave the operator believing the seat is guarded.
+    """
+    value = str(raw or "").strip().lower()
+    if not value:
+        return CAD_SEAT_MODES[0]
+    if value not in CAD_SEAT_MODES:
+        raise ValueError(
+            f"CAD_SEAT={raw!r} is not a seat mode. Valid values: "
+            f"{', '.join(CAD_SEAT_MODES)} (default {CAD_SEAT_MODES[0]!r})."
         )
     return value
 
@@ -115,6 +137,19 @@ class Settings:
         return parse_cad_launch(os.environ.get("CAD_LAUNCH"))
 
     @property
+    def cad_seat(self) -> str:
+        """``CAD_SEAT`` (#28): ``warn`` (default) or ``guard``.
+
+        What the live server does when another MCP server is attached to the
+        same AutoCAD (``backends/seat.py``): ``warn`` runs ``drawing_new``,
+        ``drawing_open``, ``document_activate`` and ``document_close`` and adds
+        ``seat`` plus a warning to their result; ``guard`` refuses them with
+        kind ``seat_shared``. Read live and read-only, like ``cad_launch``; an
+        unknown value is refused by name.
+        """
+        return parse_cad_seat(os.environ.get("CAD_SEAT"))
+
+    @property
     def accoreconsole_path(self) -> str:
         """``ACCORECONSOLE_PATH`` as set, stripped ("" when unset; K1, 1.8.0).
 
@@ -145,6 +180,8 @@ class Settings:
 
         # #19: a misspelt CAD_LAUNCH stops the server at startup, by name.
         parse_cad_launch(os.environ.get("CAD_LAUNCH"))
+        # #28: and so does a misspelt CAD_SEAT.
+        parse_cad_seat(os.environ.get("CAD_SEAT"))
 
         raw_paths = os.environ.get("ALLOWED_PATHS", "").strip()
         self.allowed_paths: list[Path] = []

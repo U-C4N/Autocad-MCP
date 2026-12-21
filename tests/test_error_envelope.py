@@ -102,6 +102,7 @@ def test_the_table_declares_every_kind_once_with_a_known_category():
         "lisp_runtime_error",
         "lisp_not_executed",
         "cad_connection_lost",
+        "seat_shared",
     ):
         assert kind in errors.ERROR_KINDS, kind
     assert server.BATCH_ERROR_KINDS == errors.ERROR_KINDS
@@ -131,6 +132,7 @@ def test_every_kind_attribute_the_code_raises_is_declared():
         errors.LispRuntimeError,
         errors.LispNotExecutedError,
         errors.CadConnectionLostError,
+        errors.SeatSharedError,
     ]
     for cls in raised:
         assert cls.kind in errors.ERROR_KINDS, cls
@@ -904,3 +906,36 @@ async def test_a_drop_inside_a_write_is_unknown_commit_on_both_routes(com, seat,
         assert row["error"]["retryable"] is False
         step = await _record(connected, row["error"]["operation_id"])
         assert step["state"] == "unknown_commit"
+
+
+# ── #28: another MCP server shares this AutoCAD (CAD_SEAT=guard) ───────────
+
+
+def test_seat_shared_is_declared_with_its_row():
+    kinds = errors.ERROR_KINDS
+    assert "seat_shared" in kinds
+    # After #35's kind; the #29 pair stays last (tests/test_com_lisp_result.py).
+    assert kinds.index("seat_shared") > kinds.index("cad_connection_lost")
+    spec = errors.describe("seat_shared")
+    assert spec.category == "policy" and spec.retryable is False
+    assert spec.hint == "Another MCP server shares this AutoCAD; close it or set CAD_SEAT=warn."
+    assert len(spec.hint) <= 90
+    assert server._STATE_OF_KIND["seat_shared"] == "refused"
+    assert errors.retryable_for("seat_shared", "refused") is False
+
+
+def test_seat_shared_classifies_by_type_through_the_wrap():
+    from fastmcp.exceptions import ToolError
+
+    exc = errors.SeatSharedError(
+        "drawing_new", {"acad_pid": 7, "servers": 2, "shared": True, "others": [9]}
+    )
+    wrapped = ToolError(f"Error calling tool 'drawing_new': {exc}")
+    wrapped.__cause__ = exc
+    for candidate in (exc, wrapped):
+        row = errors.classify(candidate)
+        assert row["kind"] == "seat_shared"
+        assert row["acad_pid"] == 7 and row["others"] == [9] and row["servers"] == 2
+    assert errors.classify(RuntimeError("Another MCP server shares this AutoCAD"))["kind"] == (
+        "failed"
+    ), "typed, never read off the text"

@@ -71,6 +71,7 @@ __all__ = [
     "PolicyRefusedError",
     "REVISE_KINDS",
     "RevisionRefusedError",
+    "SeatSharedError",
     "UnknownHandleError",
     "annotate",
     "capability_of",
@@ -183,6 +184,10 @@ ERROR_KINDS = BATCH_KINDS_1_7 + (
     # (CadConnectionLostError); the cached Application proxy is dropped. Kept
     # before the #29 pair, which tests/test_com_lisp_result.py pins last.
     "cad_connection_lost",
+    # #28: CAD_SEAT=guard and another live MCP server attached to the same
+    # AutoCAD (SeatSharedError). The newest kind; it sits before the #29 pair
+    # only because tests/test_com_lisp_result.py pins that pair last.
+    "seat_shared",
     # #29: system_run_lisp on COM - the expression raised (LispRuntimeError),
     # or AutoCAD never ran it and the sentinel is still in USERS1.
     "lisp_runtime_error",
@@ -318,6 +323,9 @@ ERROR_TABLE: dict[str, KindSpec] = {
         True,
         "AutoCAD closed, restarted or dropped the connection; the next call reattaches.",
     ),
+    "seat_shared": KindSpec(
+        "policy", False, "Another MCP server shares this AutoCAD; close it or set CAD_SEAT=warn."
+    ),
 }
 
 #: Record states in which nothing was written (``backends/operations.py``).
@@ -431,6 +439,40 @@ class CadConnectionLostError(RuntimeError):
 
     def fields(self) -> dict:
         return {"hresult": self.hresult, "record_state": self.record_state}
+
+
+class SeatSharedError(RuntimeError):
+    """#28: ``CAD_SEAT=guard`` and another live MCP server is attached to the
+    same AutoCAD (``backends/seat.py``). Raised by ``drawing_new``,
+    ``drawing_open``, ``document_activate`` and ``document_close`` before any
+    backend call: switching or closing documents under a second server makes
+    its next call fail ``active_document_changed``. Nothing was written."""
+
+    kind = "seat_shared"
+
+    def __init__(self, tool: str, report: dict):
+        self.tool = str(tool)
+        self.report = dict(report or {})
+        others = [int(p) for p in self.report.get("others") or []]
+        self.others = others
+        count = len(others)
+        noun = "server" if count == 1 else "servers"
+        pids = ", ".join(str(p) for p in others)
+        super().__init__(
+            f"{self.tool} refused: {count} other MCP {noun} (pid {pids}) "
+            f"share{'s' if count == 1 else ''} this AutoCAD (pid "
+            f"{self.report.get('acad_pid')}), and CAD_SEAT=guard refuses a document "
+            "switch while the seat is shared - the other server's next call would be "
+            "refused active_document_changed. Nothing was written. Close the other "
+            "client's server, or set CAD_SEAT=warn."
+        )
+
+    def fields(self) -> dict:
+        return {
+            "acad_pid": self.report.get("acad_pid"),
+            "servers": self.report.get("servers"),
+            "others": list(self.others),
+        }
 
 
 class LispRuntimeError(RuntimeError):
@@ -996,6 +1038,7 @@ def classify(exc: BaseException) -> dict:
         DimensionRenderError,
         LispRuntimeError,
         LispNotExecutedError,
+        SeatSharedError,
     ):
         found = _first_of(exc, typed)
         if found is not None:
@@ -1007,6 +1050,9 @@ def classify(exc: BaseException) -> dict:
                 row.update(getattr(found, "details", None) or {})
             if typed is CadConnectionLostError:
                 # #35: the HRESULT and the record state the server keeps.
+                row.update(found.fields())
+            if typed is SeatSharedError:
+                # #28: which AutoCAD, and the other servers on it.
                 row.update(found.fields())
             return row
     found = _file_error_of(exc)
