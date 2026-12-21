@@ -89,6 +89,8 @@ def test_the_harness_passes_its_own_budget_on_this_tree(monkeypatch, capsys):
     assert "history_value_lookup" in out
     assert "PENDING task.layer_cleanup_300" not in out
     assert "PENDING task.dimension_plate" not in out
+    assert "mark_circle_centres" in out
+    assert "PENDING task.mark_circle_centres" not in out
 
 
 # -- the 1.8-13 oracles can fail ------------------------------------------------
@@ -195,3 +197,37 @@ async def test_the_cleanup_oracle_refuses_a_stale_count_with_nothing_changed(mon
     result, before, after = await _served(run)
     assert result.is_error and result.structured_content["kind"] == "stale_revision"
     assert before == after
+
+
+@pytest.mark.asyncio
+async def test_the_centre_oracle_is_one_call_and_reads_the_points_back(monkeypatch):
+    """AC1: the batched arm is exactly one cad_batch ($ref for_each), and its
+    verifier reads a point back on every HOLES circle's centre."""
+    monkeypatch.setenv("AUTOCAD_MCP_BACKEND", "ezdxf")
+
+    async def run(client, work):
+        ctx = await cb._setup_centres(client, work)
+        rec = cb.Recorder(client)
+        answer = await cb._centres_batched(rec, ctx)
+        verdict = await cb._centres_verify(client, ctx, answer)
+        return [call.tool for call in rec.calls], verdict
+
+    calls, (ok, detail) = await _served(run)
+    assert calls == ["cad_batch"]
+    assert ok is True, detail
+
+
+@pytest.mark.asyncio
+async def test_the_centre_oracle_fails_a_point_off_its_centre(monkeypatch):
+    monkeypatch.setenv("AUTOCAD_MCP_BACKEND", "ezdxf")
+
+    async def run(client, work):
+        ctx = await cb._setup_centres(client, work)
+        cx, cy = cb.CENTRE_CIRCLES[0]
+        await client.call_tool(
+            "entity_create_point", {"x": cx + 1.0, "y": cy, "layer": cb.CENTRE_MARK_LAYER}
+        )
+        return await cb._centres_verify(client, ctx, None)
+
+    ok, _detail = await _served(run)
+    assert ok is False

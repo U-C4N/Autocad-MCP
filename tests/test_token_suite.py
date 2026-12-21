@@ -400,6 +400,7 @@ def test_the_task_lane_runs_every_scenario_both_ways_on_the_headless_engine(repo
         "sketch_20_entities",
         "inspect_foreign",
         "history_value_lookup",
+        "mark_circle_centres",
     }
     assert set(rows) == set(BUDGET["task"])
     for name, row in rows.items():
@@ -482,6 +483,17 @@ def test_the_history_oracle_finds_round_2_in_two_calls(report):
     assert BUDGET["task"]["history_value_lookup"]["gate"] == "ci", "the owner flipped it"
 
 
+def test_the_for_each_oracle_marks_every_centre_in_one_call(report):
+    """AC1: one cad_batch whose `$ref` for_each marks each circle's centre."""
+    row = _scenarios(report)["mark_circle_centres"]
+    batched = row["arms"]["batched"]
+    assert batched["status"] == "measured", batched["detail"]
+    assert batched["verified"] is True
+    assert batched["by_tool"] == {"cad_batch": 1}
+    assert batched["calls"] == 1 <= BUDGET["task"]["mark_circle_centres"]["ceiling"]
+    assert row["arms"]["naive"]["calls"] == 13
+
+
 def test_every_measured_arm_is_priced_as_a_session(report):
     prefix = report["task"]["prefix"]["tokens"]
     assert prefix == (
@@ -543,6 +555,8 @@ def test_the_budget_file_is_the_plans_table():
     assert calls["dimension_plate"] == 2
     assert calls["sketch_20_entities"] == 1
     assert calls["history_value_lookup"] == 2
+    assert calls["mark_circle_centres"] == 1
+    assert BUDGET["task"]["mark_circle_centres"]["gate"] == "ci"
 
 
 def _idle_report(rows: list[dict]) -> dict:

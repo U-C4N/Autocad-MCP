@@ -201,6 +201,14 @@
       "source": "plan section 4: H1 the value in round 2 <= 2 calls",
       "v1_7_0": "unsolved (0/3)",
       "measured": "1.8-10: 2 calls (drawing_open + drawing_history(handle=..., detail='args')), the oracle in benchmarks/call_budget.py; flipped to ci by its owner"
+    },
+    "mark_circle_centres": {
+      "metric": "batched_calls",
+      "ceiling": 1,
+      "gate": "ci",
+      "owner": "1.9.0 T3 (cad_batch for_each)",
+      "source": "AC1: mark the centre of every circle on a layer with a point in one cad_batch ($ref for_each); entity_modify_where cannot, since each point takes its own circle's coordinates",
+      "measured": "2026-12-21: 1 call (cad_batch: entity_list bound + entity_create_point for_each '$sel.result'), the oracle in benchmarks/call_budget.py; naive 13 calls (entity_list + 12 entity_create_point)"
     }
   },
   "real_model": {

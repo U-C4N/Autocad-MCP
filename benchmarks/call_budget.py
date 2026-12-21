@@ -97,6 +97,13 @@ PLATE_DIMENSIONS = len(PLATE_OUTLINE) + len(PLATE_HOLES) + len(PLATE_ARCS)
 FOREIGN_LAYERS = ("A-WALL", "M-PIPE-SUPPLY", "M-PIPE-RETURN", "E-POWER", "TAGS")
 FOREIGN_ENTITIES = 300
 
+#: mark_circle_centres (AC1): twelve circles on HOLES, and decoys the filter must
+#: leave alone - circles on another layer, a line on HOLES.
+CENTRE_LAYER = "HOLES"
+CENTRE_CIRCLES = tuple((15.0 + 30.0 * (i % 4), 15.0 + 25.0 * (i // 4)) for i in range(12))
+CENTRE_DECOYS = ((200.0, 15.0), (200.0, 40.0))
+CENTRE_MARK_LAYER = "MARKS"
+
 #: history_value_lookup: the hole's diameter in rounds 1, 2 and 3.
 HISTORY_DIAMETERS = (10.0, 12.0, 14.0)
 HISTORY_ROUND = 2
@@ -691,6 +698,81 @@ async def _history_verify(client: Any, ctx: dict[str, Any], answer: Any) -> tupl
     )
 
 
+# -- mark_circle_centres (AC1) -----------------------------------------------
+
+
+async def _setup_centres(client: Any, _work: Path) -> dict[str, Any]:
+    await _quiet(client, "drawing_new", {})
+    for cx, cy in CENTRE_CIRCLES:
+        await _quiet(
+            client,
+            "entity_create_circle",
+            {"cx": cx, "cy": cy, "radius": 4.0, "layer": CENTRE_LAYER},
+        )
+    for cx, cy in CENTRE_DECOYS:
+        await _quiet(
+            client, "entity_create_circle", {"cx": cx, "cy": cy, "radius": 4.0, "layer": "OTHER"}
+        )
+    await _quiet(
+        client,
+        "entity_create_line",
+        {"x1": 0.0, "y1": 0.0, "x2": 120.0, "y2": 0.0, "layer": CENTRE_LAYER},
+    )
+    return {}
+
+
+_CENTRE_SELECTION = {"layer_filter": CENTRE_LAYER, "type_filter": "CIRCLE", "limit": 1000}
+
+
+async def _centres_naive(rec: Recorder, _ctx: dict[str, Any]) -> Any:
+    circles = await rec.call("entity_list", dict(_CENTRE_SELECTION))
+    for circle in circles or []:
+        cx, cy = circle["properties"]["center"][:2]
+        await rec.call("entity_create_point", {"x": cx, "y": cy, "layer": CENTRE_MARK_LAYER})
+
+
+async def _centres_batched(rec: Recorder, _ctx: dict[str, Any]) -> Any:
+    """One cad_batch: select the circles, then a `$ref` for_each marks each centre
+    (entity_modify_where cannot: every point takes its own circle's coordinates)."""
+    steps = [
+        {"tool": "entity_list", "args": dict(_CENTRE_SELECTION), "bind": "sel"},
+        {
+            "tool": "entity_create_point",
+            "for_each": "$sel.result",
+            "as": "c",
+            "args": {
+                "x": "$c.properties.center.0",
+                "y": "$c.properties.center.1",
+                "layer": CENTRE_MARK_LAYER,
+            },
+            "bind": "marks",
+        },
+    ]
+    answer = await rec.call("cad_batch", {"steps": steps})
+    if not (isinstance(answer, dict) and answer.get("ok")):
+        raise ArmError(f"cad_batch did not commit: {answer!r}"[:300])
+    return answer
+
+
+async def _centres_verify(client: Any, _ctx: dict[str, Any], _answer: Any) -> tuple[bool, str]:
+    """Read the points back: exactly one on each HOLES circle's centre, none elsewhere."""
+    points = await _all_entities(client, type_filter="POINT")
+    got = sorted(
+        (
+            round(row["properties"]["bounding_box"]["min"][0], 6),
+            round(row["properties"]["bounding_box"]["min"][1], 6),
+        )
+        for row in points
+    )
+    want = sorted(CENTRE_CIRCLES)
+    on_layer = all(row["layer"] == CENTRE_MARK_LAYER for row in points)
+    ok = got == want and on_layer
+    return (
+        ok,
+        f"{len(got)} points for {len(want)} circles, on the circles' centres: {got == want}, on {CENTRE_MARK_LAYER}: {on_layer}",
+    )
+
+
 SCENARIOS: tuple[Scenario, ...] = (
     Scenario(
         "sketch_20_entities",
@@ -758,6 +840,20 @@ SCENARIOS: tuple[Scenario, ...] = (
             "assumes the agent saved one file per round and reopens round 2's; without "
             "those files 1.7.0 cannot answer at all (the rival measured 0/3)"
         ),
+    ),
+    Scenario(
+        "mark_circle_centres",
+        f"Mark the centre of every circle on layer {CENTRE_LAYER} with a point.",
+        _setup_centres,
+        _centres_naive,
+        _centres_verify,
+        batched=_centres_batched,
+        requires=("cad_batch",),
+        batched_label=(
+            "cad_batch: entity_list bound, then entity_create_point with a $ref for_each (one call)"
+        ),
+        owner="1.9.0 T3 (cad_batch for_each)",
+        naive_note="entity_list, then one entity_create_point per circle",
     ),
 )
 

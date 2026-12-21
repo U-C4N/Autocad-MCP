@@ -5563,6 +5563,174 @@ def _batch_sentinel_refs(value: Any) -> Any:
     return value
 
 
+# ── for_each (AC1) ──────────────────────────────────────────────────────────
+#
+# A step with ``for_each`` runs once per element. A literal list expands at
+# plan time into one step per element (so the ceiling, the policy, the
+# literal-handle pre-check and the preview see each one); a ``$ref`` resolves
+# when its step runs. ``$<as>`` is the element and ``$<as>_index`` its index.
+
+#: The loop variable when a step names none.
+_BATCH_FOR_EACH_AS = "item"
+
+#: A loop variable is a plain name: it must survive ``$name.path`` splitting.
+_BATCH_AS_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+class BatchForEachError(ValueError):
+    """A ``$ref`` ``for_each`` that is not a list, or expands past the ceiling."""
+
+
+def _batch_escape_refs(value: Any) -> Any:
+    """Escape every string that would read as a reference (``$x`` -> ``$$x``).
+
+    A loop element is data: a text element ``"$x"`` must reach the tool as
+    ``"$x"``, not be resolved again by the run-time substitution.
+    """
+    if isinstance(value, str):
+        return _BATCH_REF_SIGIL + value if value.startswith(_BATCH_REF_SIGIL) else value
+    if isinstance(value, dict):
+        return {key: _batch_escape_refs(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_batch_escape_refs(item) for item in value]
+    return value
+
+
+def _substitute_loop_refs(value: Any, loop: dict[str, Any]) -> Any:
+    """Resolve only the references to a loop variable; leave the rest (and ``$$``)."""
+    if isinstance(value, str):
+        name = _batch_ref_name(value)
+        if name is not None and name in loop:
+            return _batch_escape_refs(_resolve_batch_ref(value, loop))
+        return value
+    if isinstance(value, dict):
+        return {key: _substitute_loop_refs(item, loop) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_substitute_loop_refs(item, loop) for item in value]
+    return value
+
+
+def _batch_loop(name: str, item: Any, index: int) -> dict[str, Any]:
+    return {name: item, f"{name}_index": index}
+
+
+def _batch_for_each_items(ref: str, bindings: dict[str, Any]) -> list:
+    """The list a ``$ref`` ``for_each`` names, resolved against ``bindings``.
+
+    A bare ``$name`` is the bound value itself (not its handle). A list return
+    arrives wrapped as ``{"result": [...]}`` (how fastmcp structures a list),
+    and that one wrapper is opened; anything else that is not a list is
+    :class:`BatchForEachError`.
+    """
+    name, _, path = ref[1:].partition(".")
+    if not path:
+        if name not in bindings:
+            raise BatchReferenceError(
+                f"'{ref}' references an unbound name: no earlier step bound {name!r}. "
+                f"Bound so far: {sorted(bindings) or 'nothing'}."
+            )
+        value = bindings[name]
+    else:
+        value = _resolve_batch_ref(ref, bindings)
+    if isinstance(value, dict) and set(value) == {"result"} and isinstance(value["result"], list):
+        value = value["result"]
+    if not isinstance(value, list):
+        raise BatchForEachError(
+            f"for_each '{ref}' resolved to {type(value).__name__}, not a list; point it "
+            "at a list (an entity_list step's '$name.result', for example)."
+        )
+    return value
+
+
+def _batch_planned_row(row: dict) -> dict:
+    """A valid plan row as the dry-run preview lists it: a literal ``for_each``
+    element carries its ``item``; a ``$ref`` step stays unexpanded, with its
+    ``for_each`` and ``as``."""
+    planned = {"i": row["i"], "tool": row["tool"], "args": row["_args"]}
+    if "item" in row:
+        planned["item"] = row["item"]
+    if "_for_each" in row:
+        planned["for_each"] = row["_for_each"]
+        planned["as"] = row["_as"]
+    return planned
+
+
+def _expand_batch_for_each(steps: list) -> tuple[list, list[dict]]:
+    """Expand literal ``for_each`` lists; return ``(steps, meta)`` side by side.
+
+    ``meta[k]`` says where ``steps[k]`` came from: ``{"i": index}`` for a plain
+    step, plus ``"item"`` / ``"collect"`` for an element of a literal list, or
+    ``"for_each"`` / ``"as"`` for a ``$ref`` step (expanded at run time). A
+    malformed ``for_each`` / ``as``, an ``as`` that shadows an earlier ``bind``
+    and an expansion past :data:`MAX_BATCH_STEPS` raise ``InvalidArgsError``:
+    nothing has run.
+    """
+    from engineering.errors import InvalidArgsError
+
+    out: list = []
+    meta: list[dict] = []
+    earlier_binds: set[str] = set()
+    for index, step in enumerate(steps):
+        if not isinstance(step, dict) or ("for_each" not in step and "as" not in step):
+            out.append(step)
+            meta.append({"i": index})
+            if isinstance(step, dict) and isinstance(step.get("bind"), str):
+                earlier_binds.add(step["bind"])
+            continue
+        if "for_each" not in step:
+            raise InvalidArgsError(f"invalid_args: step {index} has 'as' but no 'for_each'.")
+        source = step["for_each"]
+        name = step.get("as", _BATCH_FOR_EACH_AS)
+        if not isinstance(name, str) or not _BATCH_AS_NAME.match(name):
+            raise InvalidArgsError(
+                f"invalid_args: step {index} 'as' must be a plain name (letters, digits, "
+                f"underscore), got {name!r}."
+            )
+        shadowed = sorted({name, f"{name}_index"} & earlier_binds)
+        if shadowed:
+            raise InvalidArgsError(
+                f"invalid_args: step {index} 'as': {name!r} would shadow the binding "
+                f"{shadowed[0]!r} an earlier step made; choose another name."
+            )
+        plain = {key: value for key, value in step.items() if key not in ("for_each", "as")}
+        bind = plain.get("bind")
+        if isinstance(source, str) and _batch_ref_name(source) is not None:
+            out.append(plain)
+            meta.append({"i": index, "for_each": source, "as": name})
+        elif isinstance(source, list):
+            if not source:
+                raise InvalidArgsError(
+                    f"invalid_args: step {index} 'for_each' is an empty list, which expands "
+                    "to no step; drop the step."
+                )
+            args = plain.get("args") if plain.get("args") is not None else {}
+            for k, item in enumerate(source):
+                expanded = {**plain, "args": args}
+                if isinstance(args, dict):
+                    try:
+                        expanded["args"] = _substitute_loop_refs(args, _batch_loop(name, item, k))
+                    except BatchReferenceError as exc:
+                        raise InvalidArgsError(
+                            f"invalid_args: step {index} for_each item {k}: {exc}"
+                        ) from exc
+                out.append(expanded)
+                meta.append({"i": index, "item": k, "collect": bind})
+        else:
+            raise InvalidArgsError(
+                f"invalid_args: step {index} 'for_each' must be a list or a '$reference' "
+                f"to one, got {type(source).__name__}."
+            )
+        if isinstance(bind, str):
+            earlier_binds.add(bind)
+    if len(out) > MAX_BATCH_STEPS:
+        raise InvalidArgsError(
+            f"invalid_args: cad_batch: for_each expands {len(steps)} steps into {len(out)}, "
+            f"past the {MAX_BATCH_STEPS}-step ceiling. Steps run sequentially inside one "
+            "uncancellable call - split the work."
+        )
+    return out, meta
+
+
 #: An argument whose name says it carries entity handles: ``handle``,
 #: ``handles``, ``handle1`` / ``handle2``, ``target_handle``,
 #: ``overlay_handles``, ``circle_handle``, ... (every handle parameter the
@@ -5599,7 +5767,10 @@ def _batch_handle_refs(plans: list[dict]) -> list[dict]:
         if row.get("status") != "valid":
             continue
         for handle in _batch_literal_handles(row["_args"]):
-            refs.append({"i": row["i"], "tool": row["tool"], "handle": handle})
+            ref = {"i": row["i"], "tool": row["tool"], "handle": handle}
+            if "item" in row:  # AC1: an element of a literal for_each list
+                ref["item"] = row["item"]
+            refs.append(ref)
         if row["tool"] in _BATCH_PRECHECK_BARRIERS:
             break
     return refs
@@ -5613,14 +5784,17 @@ def _batch_mark_unknown_handles(plans: list[dict], refs: list[dict], fingerprint
     """
     from engineering.changes.preview import MISSING
 
-    by_step: dict[int, list[str]] = {}
+    by_step: dict[tuple, list[str]] = {}
     for ref in refs:
         if fingerprints.get(ref["handle"], MISSING) == MISSING:
-            by_step.setdefault(ref["i"], [])
-            if ref["handle"] not in by_step[ref["i"]]:
-                by_step[ref["i"]].append(ref["handle"])
-    for index, handles in by_step.items():
-        row = plans[index]
+            key = (ref["i"], ref.get("item"))
+            by_step.setdefault(key, [])
+            if ref["handle"] not in by_step[key]:
+                by_step[key].append(ref["handle"])
+    # AC1: a literal for_each expands one step index into several rows.
+    rows = {(row["i"], row.get("item")): row for row in plans}
+    for (index, _item), handles in by_step.items():
+        row = rows[(index, _item)]
         row["status"] = "invalid"
         row["error"] = annotate(
             {
@@ -6027,7 +6201,8 @@ async def cad_batch(
                 "Ordered steps. Each: {'tool': <tool name>, 'args': {...}, "
                 "'bind': <optional name>}. 'bind' names this step's result so a later "
                 "step can reference it as '$name' (its handle), '$name.field' or "
-                "'$name.list.0'. '$$' is a literal dollar sign."
+                "'$name.list.0'. '$$' is a literal dollar sign. 'for_each': a list or "
+                "'$name.path' runs the step per element ('$item', '$item_index'; 'as' renames)."
             )
         ),
     ],
@@ -6107,6 +6282,12 @@ async def cad_batch(
     Successful steps report only their handle; pass verbose=True for the full
     result. Anything without a handle is returned whole.
 
+    FOR_EACH runs one step per element: {"tool": ..., "for_each": "$sel.result",
+    "as": "c", "args": {"x": "$c.properties.center.0", ...}, "bind": "marks"}.
+    '$c' is the element, '$c_index' its index; `bind` gets the list of results.
+    A literal list expands before validation (ceiling, policy, handle check and
+    preview see each element); a '$reference' expands when its step runs.
+
     VALIDATION runs first, always: an unknown tool, a schema-invalid argument or
     a reference no earlier step binds refuses the whole batch before anything
     executes. So does a LITERAL handle (in a handle parameter) that names no
@@ -6179,6 +6360,9 @@ async def cad_batch(
             f"cad_batch: {len(steps)} steps exceeds the {MAX_BATCH_STEPS}-step ceiling. "
             "Steps run sequentially inside one uncancellable call - split the work."
         )
+    # AC1: a literal for_each list becomes one step per element here, before the
+    # ceiling, the policy and the literal-handle passes below read the steps.
+    steps, step_meta = _expand_batch_for_each(list(steps))
     # 1.8-10: the label every step's row carries - the same one the batch's own
     # row got in the middleware (_meta.label first); refused before anything ran.
     try:
@@ -6194,8 +6378,15 @@ async def cad_batch(
     bound_names: set[str] = set()
     problems: list[str] = []
 
-    for index, step in enumerate(steps):
+    for position, step in enumerate(steps):
+        origin = step_meta[position]
+        index = origin["i"]
         row: dict = {"i": index, "tool": None, "status": "valid"}
+        if "item" in origin:
+            row["item"] = origin["item"]
+        loop_names: set[str] = set()
+        if "for_each" in origin:
+            loop_names = set(_batch_loop(origin["as"], None, 0))
 
         def _invalid(kind: str, message: str, row: dict = row, index: int = index) -> None:
             row["status"] = "invalid"
@@ -6221,7 +6412,7 @@ async def cad_batch(
             _invalid(
                 "malformed_step",
                 f"step {index} has unexpected key(s) {unknown_keys}; a step is "
-                "{'tool', 'args', 'bind'}",
+                "{'tool', 'args', 'bind', 'for_each', 'as'}",
             )
         elif (refusal := await _escape_hatch_refusal(name, args)) is not None:
             # 1.8-02: a command or LISP string the denylist refuses is the same
@@ -6285,7 +6476,10 @@ async def cad_batch(
                     "tell what it costs and will not run it blind. Call it directly.",
                 )
             else:
-                missing = sorted(_batch_refs_in(args) - bound_names)
+                referenced = (_batch_refs_in(args) - loop_names) | _batch_refs_in(
+                    origin.get("for_each")
+                )
+                missing = sorted(referenced - bound_names)
                 if missing:
                     _invalid(
                         "unresolved_ref",
@@ -6299,6 +6493,11 @@ async def cad_batch(
                     else:
                         row["_args"] = args
                         row["_bind"] = bind
+                        if "for_each" in origin:
+                            row["_for_each"] = origin["for_each"]
+                            row["_as"] = origin["as"]
+                        if "item" in origin:
+                            row["_collect"] = True
                         if bind:
                             bound_names.add(bind)
         plans.append(row)
@@ -6342,7 +6541,7 @@ async def cad_batch(
         preview = await make_preview(
             _backend(ctx),
             handles=sorted({h for row in valid for h in _batch_literal_handles(row["_args"])}),
-            planned=[{"i": row["i"], "tool": row["tool"], "args": row["_args"]} for row in valid],
+            planned=[_batch_planned_row(row) for row in valid],
         )
         preview_dict = preview.to_dict()
         # 1.8-09: the preview's fingerprint read is the pre-check's read too.
@@ -6512,9 +6711,146 @@ async def cad_batch(
     results: list[dict] = []
     succeeded = failed = executed = 0
     total = len(plans)
+    # AC1: the calls a `$ref` for_each adds beyond its own row, against the ceiling.
+    extra_calls = 0
     # 1.8-10: each mutating step's change summary is kept, summed into
     # `changes` / `partial_changes`.
     step_changes: list = []
+
+    def _step_error(row: dict, kind: str, exc: BaseException, position: int, name) -> dict:
+        """A step that never reached its tool (a reference, a for_each list)."""
+        nonlocal failed
+        failed += 1
+        row["status"] = "error"
+        row["error"] = annotate({"kind": kind, "message": _batch_message(exc)}, "refused")
+        log.warning("BATCH %d/%d %-38s %s", position + 1, total, name, kind)
+        return row
+
+    async def _run_call(position: int, plan: dict, args: dict, item: int | None = None):
+        """Run one call of a step: ``(row, structured, ok)``."""
+        nonlocal succeeded, failed, executed
+        name = plan["tool"]
+        row: dict = {"i": plan["i"], "tool": name}
+        if item is not None:
+            row["item"] = item
+        elif "item" in plan:
+            row["item"] = plan["item"]
+        # B12: a step is an operation of its own. Steps skip the middleware,
+        # so the id is minted here and set for the step's backend calls,
+        # whose call_outcomes rows then carry it.
+        step, _ = journal.begin(name, args, document=_identity_of(backend), label=step_label)
+        step_token = CURRENT_OPERATION.set(step.operation_id)
+        if watch is not None:
+            await watch.before(f"step {plan['i']} ({name})")
+        step_mark = _change_mark(backend, name)
+        try:
+            # run_middleware=False: the cad_batch call itself is already through
+            # the audit/timing chain, and skipping it keeps the error one wrap
+            # deep instead of three, which is what makes the taxonomy above
+            # readable. Each step is logged here instead, tagged as a batch step.
+            outcome = await ctx.fastmcp.call_tool(name, args, run_middleware=False)
+        except asyncio.CancelledError:
+            journal.finish(
+                step,
+                _interrupted_state(backend, step.operation_id, name),
+                error_kind="cancelled",
+                document=_identity_of(backend),
+            )
+            raise
+        except Exception as exc:
+            if watch is not None:
+                await watch.after()
+            failed += 1
+            executed += 1
+            row["status"] = "error"
+            row["error"] = _classify_batch_error(exc)
+            timed = _timeout_kind(backend, step.operation_id, name)
+            if timed is not None:
+                row["error"]["kind"] = timed
+            row["error"]["operation_id"] = step.operation_id
+            kind = row["error"]["kind"]
+            # #35: an exception's own record state beats the kind's default
+            # (not a timed-out step's, which the deadline decided).
+            step_state = (None if timed is not None else _record_state_of(exc)) or (
+                _STATE_OF_KIND.get(kind, "refused")
+            )
+            # 1.8-02: the direct envelope's category / retryable / hint.
+            annotate(row["error"], step_state)
+            changed = _change_summary(backend, name, step_mark, None)
+            if step_mark is not None:
+                step_changes.append(changed)
+            journal.finish(
+                step,
+                step_state,
+                error_kind=kind,
+                document=_identity_of(backend),
+                changes=changed,
+            )
+            log.warning("BATCH %d/%d %-38s %s", position + 1, total, name, kind)
+            return row, None, False
+        finally:
+            CURRENT_OPERATION.reset(step_token)
+        if watch is not None:
+            await watch.after()
+        executed += 1
+        structured = getattr(outcome, "structured_content", None)
+        # A tool may decline *by value* instead of raising: an `is_error` result
+        # from the refusal middleware, or an `{"ok": False, ...}` payload. Both
+        # mean the step did not do its work, and counting either as succeeded is
+        # the same class of lie as the DWG bytes and the unverified rollback —
+        # the batch would report succeeded:1 over work that never happened.
+        #
+        # `ok: False` only carries that meaning for a tool that was supposed to
+        # ACT. On a read-only checker it means "I looked and found something",
+        # and treating that as a refusal is how a `validation_check` step came
+        # to trigger a rollback that destroyed the batch's own geometry.
+        refused = bool(getattr(outcome, "is_error", False)) or (
+            name not in read_only and isinstance(structured, dict) and structured.get("ok") is False
+        )
+        if refused:
+            failed += 1
+            declined_payload = structured if isinstance(structured, dict) else {}
+            capability = declined_payload.get("capability")
+            row["status"] = "error"
+            row["error"] = {
+                "kind": "unsupported" if capability else "refused",
+                **({"capability": capability} if capability else {}),
+                "message": _compact_batch_message(
+                    str(declined_payload.get("error") or "the tool declined")
+                ),
+                "operation_id": step.operation_id,
+            }
+            annotate(row["error"], "refused")
+            changed = _change_summary(backend, name, step_mark, None)
+            if step_mark is not None:
+                step_changes.append(changed)
+            journal.finish(
+                step,
+                "refused",
+                error_kind=row["error"]["kind"],
+                document=_identity_of(backend),
+                changes=changed,
+            )
+            log.warning("BATCH %d/%d %-38s %s", position + 1, total, name, row["error"]["kind"])
+            # `failed` is what on_error='stop' reads before each call, so
+            # incrementing it above is the whole stop mechanism.
+            return row, None, False
+        succeeded += 1
+        changed = _change_summary(backend, name, step_mark, outcome)
+        if step_mark is not None:
+            step_changes.append(changed)
+        journal.finish(step, "committed", document=_identity_of(backend), changes=changed)
+        if plan["_bind"]:
+            row["bind"] = plan["_bind"]
+        row["status"] = "ok"
+        row["result"] = _compact_batch_result(structured, verbose)
+        log.info("BATCH %d/%d %-38s ok", position + 1, total, name)
+        return row, structured, True
+
+    def _skipped(row: dict) -> dict:
+        row["status"] = "skipped"
+        row["reason"] = "an earlier step failed (on_error='stop')"
+        return row
 
     try:
         # Inside the try: from here on an open checkpoint is closed by the
@@ -6526,142 +6862,87 @@ async def cad_batch(
             await ctx.report_progress(position, total)
             name = plan["tool"]
             row: dict = {"i": plan["i"], "tool": name}
+            if "item" in plan:
+                row["item"] = plan["item"]
             if failed and mode == "stop":
-                row["status"] = "skipped"
-                row["reason"] = "an earlier step failed (on_error='stop')"
-                results.append(row)
+                results.append(_skipped(row))
+                continue
+            if plan.get("_for_each") is not None:
+                # AC1: a `$ref` for_each resolves now, against what ran.
+                try:
+                    items = _batch_for_each_items(plan["_for_each"], bindings)
+                    if total + extra_calls + len(items) - 1 > MAX_BATCH_STEPS:
+                        raise BatchForEachError(
+                            f"for_each '{plan['_for_each']}' holds {len(items)} items, which "
+                            f"takes the batch past the {MAX_BATCH_STEPS}-step ceiling; "
+                            "split the work."
+                        )
+                except BatchReferenceError as exc:
+                    results.append(_step_error(row, "unresolved_ref", exc, position, name))
+                    if mode == "rollback":
+                        break
+                    continue
+                except BatchForEachError as exc:
+                    results.append(_step_error(row, "invalid_args", exc, position, name))
+                    if mode == "rollback":
+                        break
+                    continue
+                extra_calls += max(len(items) - 1, 0)
+                collected: list = []
+                halt = False
+                if not items:
+                    row.update({"status": "ok", "items": 0})
+                    if plan["_bind"]:
+                        row["bind"] = plan["_bind"]
+                    results.append(row)
+                for k, item in enumerate(items):
+                    item_row: dict = {"i": plan["i"], "tool": name, "item": k}
+                    if failed and mode == "stop":
+                        results.append(_skipped(item_row))
+                        collected.append(None)
+                        continue
+                    try:
+                        args = _substitute_batch_refs(
+                            _substitute_loop_refs(plan["_args"], _batch_loop(plan["_as"], item, k)),
+                            bindings,
+                        )
+                    except BatchReferenceError as exc:
+                        results.append(_step_error(item_row, "unresolved_ref", exc, position, name))
+                        collected.append(None)
+                        if mode == "rollback":
+                            halt = True
+                            break
+                        continue
+                    item_row, structured, ok = await _run_call(position, plan, args, item=k)
+                    results.append(item_row)
+                    collected.append(structured if ok else None)
+                    if not ok and mode == "rollback":
+                        halt = True
+                        break
+                if plan["_bind"]:
+                    bindings[plan["_bind"]] = collected
+                if halt:
+                    break
                 continue
             try:
                 args = _substitute_batch_refs(plan["_args"], bindings)
             except BatchReferenceError as exc:
-                failed += 1
-                row["status"] = "error"
-                row["error"] = annotate(
-                    {"kind": "unresolved_ref", "message": _batch_message(exc)}, "refused"
-                )
-                log.warning("BATCH %d/%d %-38s unresolved_ref", position + 1, total, name)
-                results.append(row)
+                results.append(_step_error(row, "unresolved_ref", exc, position, name))
+                if plan.get("_collect") and plan["_bind"]:
+                    bindings.setdefault(plan["_bind"], []).append(None)
                 continue
-            # B12: a step is an operation of its own. Steps skip the middleware,
-            # so the id is minted here and set for the step's backend calls,
-            # whose call_outcomes rows then carry it.
-            step, _ = journal.begin(name, args, document=_identity_of(backend), label=step_label)
-            step_token = CURRENT_OPERATION.set(step.operation_id)
-            if watch is not None:
-                await watch.before(f"step {plan['i']} ({name})")
-            step_mark = _change_mark(backend, name)
-            try:
-                # run_middleware=False: the cad_batch call itself is already through
-                # the audit/timing chain, and skipping it keeps the error one wrap
-                # deep instead of three, which is what makes the taxonomy above
-                # readable. Each step is logged here instead, tagged as a batch step.
-                outcome = await ctx.fastmcp.call_tool(name, args, run_middleware=False)
-            except asyncio.CancelledError:
-                journal.finish(
-                    step,
-                    _interrupted_state(backend, step.operation_id, name),
-                    error_kind="cancelled",
-                    document=_identity_of(backend),
-                )
-                raise
-            except Exception as exc:
-                if watch is not None:
-                    await watch.after()
-                failed += 1
-                executed += 1
-                row["status"] = "error"
-                row["error"] = _classify_batch_error(exc)
-                timed = _timeout_kind(backend, step.operation_id, name)
-                if timed is not None:
-                    row["error"]["kind"] = timed
-                row["error"]["operation_id"] = step.operation_id
-                kind = row["error"]["kind"]
-                # #35: an exception's own record state beats the kind's default
-                # (not a timed-out step's, which the deadline decided).
-                step_state = (None if timed is not None else _record_state_of(exc)) or (
-                    _STATE_OF_KIND.get(kind, "refused")
-                )
-                # 1.8-02: the direct envelope's category / retryable / hint.
-                annotate(row["error"], step_state)
-                changed = _change_summary(backend, name, step_mark, None)
-                if step_mark is not None:
-                    step_changes.append(changed)
-                journal.finish(
-                    step,
-                    step_state,
-                    error_kind=kind,
-                    document=_identity_of(backend),
-                    changes=changed,
-                )
-                log.warning("BATCH %d/%d %-38s %s", position + 1, total, name, kind)
-                results.append(row)
-                if mode == "rollback":
-                    break
-                continue
-            finally:
-                CURRENT_OPERATION.reset(step_token)
-            if watch is not None:
-                await watch.after()
-            executed += 1
-            structured = getattr(outcome, "structured_content", None)
-            # A tool may decline *by value* instead of raising: an `is_error` result
-            # from the refusal middleware, or an `{"ok": False, ...}` payload. Both
-            # mean the step did not do its work, and counting either as succeeded is
-            # the same class of lie as the DWG bytes and the unverified rollback —
-            # the batch would report succeeded:1 over work that never happened.
-            #
-            # `ok: False` only carries that meaning for a tool that was supposed to
-            # ACT. On a read-only checker it means "I looked and found something",
-            # and treating that as a refusal is how a `validation_check` step came
-            # to trigger a rollback that destroyed the batch's own geometry.
-            refused = bool(getattr(outcome, "is_error", False)) or (
-                name not in read_only
-                and isinstance(structured, dict)
-                and structured.get("ok") is False
-            )
-            if refused:
-                failed += 1
-                declined_payload = structured if isinstance(structured, dict) else {}
-                capability = declined_payload.get("capability")
-                row["status"] = "error"
-                row["error"] = {
-                    "kind": "unsupported" if capability else "refused",
-                    **({"capability": capability} if capability else {}),
-                    "message": _compact_batch_message(
-                        str(declined_payload.get("error") or "the tool declined")
-                    ),
-                    "operation_id": step.operation_id,
-                }
-                annotate(row["error"], "refused")
-                changed = _change_summary(backend, name, step_mark, None)
-                if step_mark is not None:
-                    step_changes.append(changed)
-                journal.finish(
-                    step,
-                    "refused",
-                    error_kind=row["error"]["kind"],
-                    document=_identity_of(backend),
-                    changes=changed,
-                )
-                log.warning("BATCH %d/%d %-38s %s", position + 1, total, name, row["error"]["kind"])
-                results.append(row)
-                # `failed` is what on_error='stop' reads at the top of the loop, so
-                # incrementing it above is the whole stop mechanism.
-                if mode == "rollback":
-                    break
-                continue
-            succeeded += 1
-            changed = _change_summary(backend, name, step_mark, outcome)
-            if step_mark is not None:
-                step_changes.append(changed)
-            journal.finish(step, "committed", document=_identity_of(backend), changes=changed)
-            if plan["_bind"]:
-                bindings[plan["_bind"]] = structured
-                row["bind"] = plan["_bind"]
-            row["status"] = "ok"
-            row["result"] = _compact_batch_result(structured, verbose)
-            log.info("BATCH %d/%d %-38s ok", position + 1, total, name)
+            row, structured, ok = await _run_call(position, plan, args)
             results.append(row)
+            if plan.get("_collect") and plan["_bind"]:
+                # AC1: an element of a literal for_each list; its step's bind
+                # is the list of every element's result (None where it failed).
+                if plan.get("item") == 0:
+                    bindings[plan["_bind"]] = []
+                bindings.setdefault(plan["_bind"], []).append(structured if ok else None)
+            elif ok and plan["_bind"]:
+                bindings[plan["_bind"]] = structured
+            if not ok and mode == "rollback":
+                break
     except BaseException as exc:
         # B01: a cancellation (the MCP SDK cancels a request through an anyio
         # scope) escaped the loop with the checkpoint still open and the steps
