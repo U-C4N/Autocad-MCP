@@ -182,9 +182,20 @@ class TestSanitizeCommand:
 class TestSanitizeLisp:
     """Tests for sanitize_lisp function."""
 
-    def test_safe_lisp_passes(self):
-        """Safe LISP expressions should pass."""
+    def test_safe_lisp_passes(self, monkeypatch):
+        """Under LISP_POLICY=denylist (1.7) a write the denylist does not name passes."""
+        import config
+
+        monkeypatch.setattr(config.settings, "lisp_policy", "denylist")
         assert sanitize_lisp('(setvar "DIMSCALE" 1.0)') == '(setvar "DIMSCALE" 1.0)'
+
+    def test_a_write_is_refused_by_the_default_read_policy(self, monkeypatch):
+        """#23: outside the read tier is refused, not handed to the denylist."""
+        import config
+
+        monkeypatch.setattr(config.settings, "lisp_policy", "read")
+        with pytest.raises(ToolError, match="LISP_POLICY=denylist"):
+            sanitize_lisp('(setvar "DIMSCALE" 1.0)')
 
     def test_safe_arithmetic(self):
         """Simple arithmetic LISP should pass."""
@@ -333,7 +344,18 @@ class TestLispStringLiteralsAreData:
             '(setq note "Design load = 12 kN")',
         ],
     )
-    def test_engineering_text_is_not_mistaken_for_code(self, expression):
+    @pytest.mark.parametrize("policy", ["read", "denylist"])
+    def test_engineering_text_is_not_mistaken_for_code(self, monkeypatch, expression, policy):
+        import config
+
+        monkeypatch.setattr(config.settings, "lisp_policy", policy)
+        if policy == "read" and expression.startswith("(entmakex"):
+            # #23: entmakex is write tier, refused for itself - not for "LOAD".
+            with pytest.raises(ToolError) as raised:
+                sanitize_lisp(expression)
+            assert raised.value.symbol == "entmakex"
+            assert raised.value.reason == "outside_read_tier"
+            return
         assert sanitize_lisp(expression) == expression
 
     @pytest.mark.parametrize(

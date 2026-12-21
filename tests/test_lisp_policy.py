@@ -3,7 +3,8 @@
 Up to 1.7.0 ``system_run_lisp`` refused every ``vla-get-*`` and the standard
 ``(mapcar (function (lambda ...)))`` while letting ``(getpoint)`` through.
 ``security_lisp`` reads the expression (a real reader, a total walk) and runs
-what passes the read tier; what does not goes to the 1.7 denylist unchanged.
+what passes the read tier; since #23 what does not is refused
+(``LISP_POLICY=denylist`` keeps the 1.7 denylist decision).
 
 The gate: at least 60 real read forms pass; every existing denylist case is
 still refused; string-literal content never changes the verdict (a property
@@ -332,14 +333,25 @@ def test_off_checks_nothing(monkeypatch):
         sanitize_lisp("  ")
 
 
-def test_outside_the_read_tier_the_1_7_denylist_decides():
-    # setvar is write tier and not denylisted: it runs, as in 1.7.
-    assert sanitize_lisp('(setvar "DIMSCALE" 1.0)') == '(setvar "DIMSCALE" 1.0)'
-    assert sanitize_lisp("(while nil)") == "(while nil)"
-    # setvar beside a read the 1.7 denylist refuses: the whole goes to 1.7.
+def test_outside_the_read_tier_is_refused():
+    # #23: setvar is write tier and not denylisted - 1.7 ran it, read refuses it.
+    refusal = _refusal('(setvar "DIMSCALE" 1.0)')
+    assert refusal.reason == "outside_read_tier" and refusal.symbol == "setvar"
+    assert refusal.tier_needed == WRITE and "LISP_POLICY=denylist" in str(refusal)
+    assert _refusal("(while nil)").tier_needed == "unclassified"
     refusal = _refusal('(progn (setvar "X" 1) (vla-get-Area o))')
     assert refusal.reason == "outside_read_tier" and refusal.symbol == "setvar"
     assert refusal.tier_needed == WRITE and "vla-get-area" in refusal.symbols
+
+
+def test_under_denylist_the_1_7_denylist_decides(monkeypatch):
+    monkeypatch.setattr(config.settings, "lisp_policy", "denylist")
+    # setvar is write tier and not denylisted: it runs, as in 1.7.
+    assert sanitize_lisp('(setvar "DIMSCALE" 1.0)') == '(setvar "DIMSCALE" 1.0)'
+    assert sanitize_lisp("(while nil)") == "(while nil)"
+    # setvar beside a read the 1.7 denylist refuses: refused, as in 1.7.
+    refusal = _refusal('(progn (setvar "X" 1) (vla-get-Area o))')
+    assert refusal.reason == "denylist" and "vla-get-area" in refusal.symbols
 
 
 def test_the_policy_is_parsed_from_the_environment(monkeypatch, caplog):
@@ -616,11 +628,11 @@ async def test_a_refused_symbol_names_its_typed_tool(client):
     deleted = await client.call_tool(
         "system_run_lisp", {"expression": '(entdel (handent "2A"))'}, raise_on_error=False
     )
-    # entdel is write tier but not denylisted: 1.7 ran it, so it still passes
-    # the policy - and the headless engine answers that it has no LISP.
-    assert not deleted.is_error
-    assert deleted.structured_content["ok"] is False
-    assert "not supported" in deleted.structured_content["error"]
+    # entdel is write tier: refused by the read policy (#23), naming ERASE's tools.
+    payload = deleted.structured_content
+    assert deleted.is_error and payload["kind"] == "policy_refused"
+    assert payload["tier_needed"] == "write" and payload["reason"] == "outside_read_tier"
+    assert {"entity_delete", "entity_delete_many"} <= {r["tool"] for r in payload["alternatives"]}
     picked = (
         await client.call_tool(
             "system_run_lisp", {"expression": "(getpoint)"}, raise_on_error=False

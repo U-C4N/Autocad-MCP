@@ -35,9 +35,15 @@ This module reads the expression instead of scanning it:
   ``read``, a non-literal ``eval`` / ``apply``, ``vlax-create-object``,
   ``vla-SendCommand``, ``vlr-*``, ``defun``, ``c:*``.
 * **Everything else** (the write tier - ``command``, ``entmod``, ``setvar``,
-  ``vla-put-*`` ... - which is 1.9.0, and anything unclassified) falls through
-  to the 1.7 denylist unchanged: what it refused stays refused, what it passed
-  still runs.
+  ``setenv``, ``setcfg``, ``vla-put-*`` ... - which is 1.9.0, and anything
+  unclassified, such as a function the caller defined) is refused by default
+  (#23, reason ``outside_read_tier``): until 1.8.1 it fell through to the 1.7
+  denylist, which ran whatever that list did not name. ``LISP_POLICY=denylist``
+  restores the 1.7 behaviour.
+* **Printing** (``princ`` / ``prin1`` / ``print``) is read tier with at most one
+  argument; a second one is a file handle, so it is refused (tier ``none``), as
+  are ``open`` / ``close`` / ``read-line`` / ``write-char`` ... and the
+  ``vl-registry-*`` functions.
 * **The denylist as a second pass** over a read-tier verdict: every match of
   the 1.7 pattern must lie inside a symbol the walk approved. A reader bug that
   hid code inside what it took for a string or a comment is caught by the
@@ -207,6 +213,10 @@ READ_FUNCTIONS: frozenset[str] = frozenset(
         "wcmatch",
         "vl-princ-to-string",
         "vl-prin1-to-string",
+        # printing to the command line (at most one argument: ARITY_LIMITS)
+        "princ",
+        "prin1",
+        "print",
         # database reads
         "entget",
         "entnext",
@@ -232,6 +242,14 @@ READ_FUNCTIONS: frozenset[str] = frozenset(
         "vl-load-com",
     }
 )
+
+#: Read-tier functions that take at most this many arguments: the next one
+#: would be a file handle -> why the extra argument is refused.
+ARITY_LIMITS: dict[str, tuple[int, str]] = {
+    "princ": (1, "writes to a file handle"),
+    "prin1": (1, "writes to a file handle"),
+    "print": (1, "writes to a file handle"),
+}
 
 #: Read-tier prefixes: ActiveX property getters, curve queries, string functions.
 READ_PREFIXES: tuple[str, ...] = ("vla-get-", "vlax-curve-get", "vl-string-")
@@ -278,6 +296,15 @@ NEVER_FUNCTIONS: dict[str, str] = {
     "vlax-create-object": "creates a COM server",
     "vlax-get-or-create-object": "creates a COM server",
     "vla-sendcommand": "sends text to the command line",
+    "open": "touches a file",
+    "close": "touches a file",
+    "read-line": "touches a file",
+    "read-char": "touches a file",
+    "write-line": "touches a file",
+    "write-char": "touches a file",
+    "vl-registry-read": "reads or writes the Windows registry",
+    "vl-registry-write": "reads or writes the Windows registry",
+    "vl-registry-delete": "reads or writes the Windows registry",
 }
 
 #: Always refused, by prefix -> why.
@@ -663,6 +690,10 @@ class _Walk:
                 else:
                     self.code(arg, depth + 1)
             return
+        if name in ARITY_LIMITS and len(args) > ARITY_LIMITS[name][0]:
+            self.never(head, ARITY_LIMITS[name][1])
+            self.walk_all(args, depth + 1)
+            return
         self.approve(head)
         self.walk_all(args, depth + 1)
 
@@ -738,7 +769,10 @@ class _Walk:
         if node.kind == "symbol" and not node.synthetic:
             name = node.text
             tier = symbol_tier(name)
-            if tier == READ and name not in SPECIAL_FORMS and name not in HIGHER_ORDER:
+            if name in ARITY_LIMITS:
+                # a higher-order caller decides how many arguments it gets
+                self.never(node, f"passed as a value it {ARITY_LIMITS[name][1]}")
+            elif tier == READ and name not in SPECIAL_FORMS and name not in HIGHER_ORDER:
                 self.approve(node)
             elif tier == READ:
                 self.never(node, "a special form or a higher-order function passed as a value")
@@ -1067,11 +1101,10 @@ def check_expression(expression: str, policy: str = DEFAULT_POLICY) -> str:
             symbols=[hit.raw for hit in hits],
         )
 
-    # Outside the read tier: the 1.7 denylist decides, unchanged.
-    if not hits:
-        return expression
+    # Outside the read tier: refused (#23). Until 1.8.1 the 1.7 denylist
+    # decided here, and it ran everything it did not name.
     first = verdict.first()
-    log.warning("Blocked dangerous LISP expression: %s", expression[:120])
+    log.warning("Refused LISP outside the read tier (%s): %s", first.symbol, expression[:120])
     raise _refuse(
         expression,
         policy=name,
@@ -1080,10 +1113,10 @@ def check_expression(expression: str, policy: str = DEFAULT_POLICY) -> str:
         tier=first.tier,
         reason="outside_read_tier",
         message="LISP expression rejected: contains a restricted function. {where} "
-        f"{first.reason}, so the expression went to the 1.7 denylist, which refuses "
-        f"{', '.join(sorted({hit.symbol for hit in hits}))}. The read tier "
-        "(LISP_POLICY=read) runs reads such as vla-get-*, getvar and entget; set "
-        "DANGEROUS_COMMANDS_ENABLED=true to allow all LISP expressions.",
-        symbols=[hit.raw for hit in hits],
+        f"{first.reason}, and LISP_POLICY=read runs only the read tier (reads such as "
+        "vla-get-*, getvar and entget). Prefer a typed tool from `alternatives`; "
+        "LISP_POLICY=denylist restores the 1.7 behaviour (only the 1.7 denylist "
+        "refuses), DANGEROUS_COMMANDS_ENABLED=true allows all LISP expressions.",
+        symbols=[f.symbol for f in verdict.findings] + [hit.raw for hit in hits],
         names=[f.symbol for f in verdict.findings] + [hit.symbol for hit in hits],
     )

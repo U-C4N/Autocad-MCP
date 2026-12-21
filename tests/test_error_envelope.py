@@ -322,7 +322,7 @@ async def test_a_refused_lisp_or_command_is_policy_refused_on_both_routes(
 async def test_an_allowed_lisp_is_still_denied_inside_a_batch(client):
     """The escape hatches never run inside a batch; ``denied`` is for a string a
     direct call would run, so its hint (call it directly) is true."""
-    step = await _step_error(client, "system_run_lisp", {"expression": '(setvar "LTSCALE" 2.0)'})
+    step = await _step_error(client, "system_run_lisp", {"expression": '(getvar "CLAYER")'})
     assert step["kind"] == "denied"
 
 
