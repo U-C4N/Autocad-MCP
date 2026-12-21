@@ -128,6 +128,147 @@ async def _plot_scale_rows(backend: AutoCADBackend, shared: dict, ledger) -> Non
             ledger.checked("iso128", layout, 0, lane=LEGIBILITY_LANE)
 
 
+#: Millimetres per drawing unit for the declared units the paper grade covers
+#: (``$INSUNITS``: 1 inches, 2 feet, 5 centimetres, 6 metres). Millimetres (4)
+#: and unitless (0) - and every other code - keep the raw 1.7 reading.
+_UNIT_MM: dict[int, float] = {1: 25.4, 2: 304.8, 5: 10.0, 6: 1000.0}
+
+#: A paper height above this contradicts the declared unit (#25).
+_PAPER_HEIGHT_CEILING_MM = 20.0
+
+#: The sheet's long side when no plan names one: ISO A0.
+_A0_LONG_SIDE_MM = 1189.0
+
+
+def _held_scale(backend, doc) -> float | None:
+    """``s``: the held plan's scale, else the stored annotation scale, else None."""
+    plan = getattr(backend, "_plan_spec", None)
+    scale = getattr(plan, "scale", None)
+    if scale is not None:
+        try:
+            value = float(scale)
+        except (TypeError, ValueError):
+            value = 0.0
+        if value > 0 and math.isfinite(value):
+            return value
+    try:
+        vardict = doc.rootdict.get("AcDbVariableDictionary")
+        entry = None if vardict is None else vardict.get("CANNOSCALE")
+        if entry is None:
+            return None
+        from backends.contracts.settings import scale_value
+
+        value = float(scale_value(str(entry.dxf.value)))
+    except Exception:  # an unreadable stored scale is no scale
+        return None
+    return value if value > 0 and math.isfinite(value) else None
+
+
+def _sheet_long_side_mm(backend) -> float:
+    """The plan's sheet long side (ISO 216), else A0's."""
+    from .standards.papers import PAPER_SIZES
+
+    sheet = getattr(getattr(backend, "_plan_spec", None), "sheet_size", None)
+    size = PAPER_SIZES.get(f"ISO_{sheet}") if sheet else None
+    return float(max(size)) if size else _A0_LONG_SIDE_MM
+
+
+def _model_extent_units(doc) -> float | None:
+    """The model-space extents' larger side in drawing units, None when empty."""
+    try:
+        from ezdxf import bbox
+
+        box = bbox.extents(doc.modelspace(), fast=True)
+    except Exception:
+        return None
+    if not box.has_data:
+        return None
+    return float(max(box.size.x, box.size.y))
+
+
+def _paper_lettering_issue(backend, doc, height: float, effective_dimvar) -> Issue | None:
+    """The ISO 3098 lettering issue for a raw DIMTXT below 2.5 (#25 / AC9).
+
+    A millimetre or unitless drawing keeps the 1.7 issue unchanged. On an
+    inch / foot / cm / m drawing the plotted paper height
+    ``DIMTXT x DIMSCALE (0 = 1) x unit_mm x s`` is graded instead, ``s`` from
+    the held plan or the stored annotation scale. The raw reading stands when
+    no scale is known, or (``units_contradicted``) when the paper height
+    exceeds 20 mm or the model extents in mm times ``s`` exceed twice the
+    sheet's long side - the declared unit then contradicts the content."""
+    minimum = ISO_3098_MIN_TEXT_MM
+    raw_message = (
+        f"Dimension text is {height:g} mm; ISO 3098 sets the minimum "
+        f"lettering height at {minimum} mm."
+    )
+    try:
+        insunits = int(doc.header.get("$INSUNITS", 0) or 0)
+    except (TypeError, ValueError):
+        insunits = 0
+    unit_mm = _UNIT_MM.get(insunits)
+    if unit_mm is None:
+        return Issue(
+            severity="warning",
+            focus="iso128",
+            message=raw_message,
+            detail={"dimtxt": height, "minimum": minimum},
+        )
+
+    scale = _held_scale(backend, doc)
+    detail: dict = {
+        "dimtxt": height,
+        "minimum": minimum,
+        "paper_mm": None,
+        "insunits": insunits,
+        "scale": scale,
+    }
+    if scale is None:
+        return Issue(
+            severity="warning",
+            focus="iso128",
+            message=(
+                raw_message + " No plot scale is known, so the paper height cannot be "
+                "graded: set one with drawing_plan(scale=...) or "
+                "drawing_settings(annotation_scale=...)."
+            ),
+            detail=detail,
+        )
+
+    dimscale = float(effective_dimvar(doc, "dimscale") or 0.0)
+    if dimscale == 0:  # DIMSCALE 0 counts as 1
+        dimscale = 1.0
+    paper_mm = round(height * dimscale * unit_mm * scale, 6)
+    detail["paper_mm"] = paper_mm
+    extent = _model_extent_units(doc)
+    long_side = _sheet_long_side_mm(backend)
+    contradicted = paper_mm > _PAPER_HEIGHT_CEILING_MM or (
+        extent is not None and extent * unit_mm * scale > 2.0 * long_side
+    )
+    if contradicted:
+        detail["units_contradicted"] = True
+        return Issue(
+            severity="warning",
+            focus="iso128",
+            message=(
+                raw_message + f" The declared unit ($INSUNITS {insunits}) contradicts "
+                "the content at this scale, so the raw value is graded."
+            ),
+            detail=detail,
+        )
+    if paper_mm >= minimum:
+        return None
+    return Issue(
+        severity="warning",
+        focus="iso128",
+        message=(
+            f"Dimension text plots at {paper_mm:g} mm on paper (DIMTXT {height:g} x "
+            f"DIMSCALE {dimscale:g} x {unit_mm:g} mm/unit x scale {scale:g}); ISO 3098 "
+            f"sets the minimum lettering height at {minimum} mm."
+        ),
+        detail=detail,
+    )
+
+
 def _check_dimension_legibility(backend: AutoCADBackend, ledger=None) -> list[Issue]:
     """Dimension text must be readable and use an ISO 129 decimal marker.
 
@@ -179,17 +320,9 @@ def _check_dimension_legibility(backend: AutoCADBackend, ledger=None) -> list[Is
 
     issues: list[Issue] = []
     if height < ISO_3098_MIN_TEXT_MM:
-        issues.append(
-            Issue(
-                severity="warning",
-                focus="iso128",
-                message=(
-                    f"Dimension text is {height:g} mm; ISO 3098 sets the minimum "
-                    f"lettering height at {ISO_3098_MIN_TEXT_MM} mm."
-                ),
-                detail={"dimtxt": height, "minimum": ISO_3098_MIN_TEXT_MM},
-            )
-        )
+        lettering = _paper_lettering_issue(backend, doc, height, effective_dimvar)
+        if lettering is not None:
+            issues.append(lettering)
     # DIMDSEP 0 is not "unset" — ezdxf's `get_decimal_separator` renders it as a
     # comma — so it is the violation, not an excuse to skip the check.
     marker = "," if separator == 0 else chr(separator)
