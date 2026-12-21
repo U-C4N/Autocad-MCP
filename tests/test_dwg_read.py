@@ -143,7 +143,11 @@ def test_the_ezdxf_row_is_evaluated_per_call(tmp_path, monkeypatch, no_odafc):
 
 
 def test_an_unset_path_means_the_installed_console_only_when_it_exists(monkeypatch):
+    from backends import cad_install
+
     monkeypatch.delenv("ACCORECONSOLE_PATH", raising=False)
+    # No registered install: the fixed default folder is the only candidate.
+    monkeypatch.setattr(cad_install, "find_autocad_installs", lambda reader=None: [])
     exe, why = dwg_read.accoreconsole_exe()
     if Path(dwg_read.ACCORE_DEFAULT_PATH).is_file():
         assert exe == dwg_read.ACCORE_DEFAULT_PATH and why == ""
@@ -151,6 +155,20 @@ def test_an_unset_path_means_the_installed_console_only_when_it_exists(monkeypat
         assert exe is None and "ACCORECONSOLE_PATH" in why
     monkeypatch.setenv("ACCORECONSOLE_PATH", "off")
     assert dwg_read.accoreconsole_exe() == (None, "disabled by ACCORECONSOLE_PATH=off")
+
+
+def test_an_unset_path_prefers_a_discovered_install_over_the_fixed_default(tmp_path, monkeypatch):
+    from backends import cad_install
+
+    folder = tmp_path / "D" / "AutoCAD 2026"
+    folder.mkdir(parents=True)
+    (folder / "accoreconsole.exe").write_bytes(b"MZ")
+    found = cad_install.CadInstall(
+        "R25.1", "ACAD-9101:409", "AutoCAD 2026", str(folder), str(folder / "accoreconsole.exe")
+    )
+    monkeypatch.delenv("ACCORECONSOLE_PATH", raising=False)
+    monkeypatch.setattr(cad_install, "find_autocad_installs", lambda reader=None: [found])
+    assert dwg_read.accoreconsole_exe() == (str(folder / "accoreconsole.exe"), "")
 
 
 # ── the refusal ──────────────────────────────────────────────────────────────

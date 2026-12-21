@@ -6,8 +6,9 @@ authoritative, N2) therefore converts, through the first route that works:
 1. **odafc** - the ODA File Converter through ``ezdxf.addons.odafc`` (the
    route ``drawing_export_dwg`` already writes with), when it is installed;
 2. **accoreconsole** - AutoCAD's own console engine, ``accoreconsole.exe``
-   (``ACCORECONSOLE_PATH``; unset means AutoCAD 2026's installed copy when it
-   exists, ``off`` disables it), running headless without the AutoCAD GUI;
+   (``ACCORECONSOLE_PATH``; unset means the newest registered AutoCAD whose
+   install folder holds it - on any drive, #36 - then AutoCAD 2026's default
+   folder; ``off`` disables it), running headless without the AutoCAD GUI;
 3. otherwise a refusal with capability ``dwg_read`` naming both routes.
 
 A route that is available but fails does not end the attempt: the next one is
@@ -75,7 +76,8 @@ __all__ = [
     "staging_root",
 ]
 
-#: Where AutoCAD 2026 installs its console engine (measured on this machine).
+#: Where AutoCAD 2026 installs its console engine by default (measured on this
+#: machine) - the last candidate, after every registered install (#36).
 ACCORE_DEFAULT_PATH = r"C:\Program Files\Autodesk\AutoCAD 2026\accoreconsole.exe"
 
 #: ``ACCORECONSOLE_PATH`` values that switch the route off.
@@ -125,12 +127,36 @@ def accoreconsole_exe() -> tuple[str | None, str]:
     if raw.lower() in _DISABLED:
         return None, "disabled by ACCORECONSOLE_PATH=off"
     if not raw:
-        if Path(ACCORE_DEFAULT_PATH).is_file():
-            return ACCORE_DEFAULT_PATH, ""
-        return None, "ACCORECONSOLE_PATH is unset and AutoCAD 2026's accoreconsole.exe is absent"
+        return _discovered_console()
     if not Path(raw).is_file():
         return None, f"ACCORECONSOLE_PATH={raw} is not a file"
     return raw, ""
+
+
+def _discovered_console() -> tuple[str | None, str]:
+    """The newest registered install holding the console, else the fixed default."""
+    from . import cad_install
+
+    searched: list[str] = []
+    try:
+        installs = cad_install.find_autocad_installs()
+    except Exception as exc:  # discovery never breaks the route; fall back
+        log.debug("AutoCAD install discovery failed: %s", exc)
+        installs = []
+    for install in installs:
+        if install.accoreconsole and Path(install.accoreconsole).is_file():
+            return install.accoreconsole, ""
+        searched.append(install.location)
+    default_dir = str(Path(ACCORE_DEFAULT_PATH).parent)
+    if Path(ACCORE_DEFAULT_PATH).is_file():
+        return ACCORE_DEFAULT_PATH, ""
+    if default_dir not in searched:
+        searched.append(default_dir)
+    return None, (
+        "ACCORECONSOLE_PATH is unset and no accoreconsole.exe was found in "
+        + "; ".join(searched)
+        + " - set ACCORECONSOLE_PATH to the console's full path"
+    )
 
 
 def effective_timeout() -> float:
