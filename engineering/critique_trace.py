@@ -23,7 +23,7 @@ import json
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-__all__ = ["NOT_IN_JOURNAL", "issue_handles", "trace_issues"]
+__all__ = ["NOT_IN_JOURNAL", "added_handles", "issue_handles", "trace_issues"]
 
 NOT_IN_JOURNAL = "not_in_journal"
 
@@ -39,7 +39,8 @@ def issue_handles(issue: dict) -> list[str]:
     return list(seen)
 
 
-def _added(row: dict) -> set[str]:
+def added_handles(row: dict) -> set[str]:
+    """The handles a journal row's change summary added, upper-case."""
     changes = row.get("changes")
     if changes is None:
         text = row.get("changes_json")
@@ -74,7 +75,7 @@ async def trace_issues(
         if handle not in found:
             best = None
             for row in await history(handle) or ():
-                if handle in _added(row):
+                if handle in added_handles(row):
                     best = row
                     break  # rows come newest first
             found[handle] = best

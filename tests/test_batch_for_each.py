@@ -204,3 +204,43 @@ async def test_an_as_that_shadows_a_binding_is_refused_before_anything_runs(clie
     assert result.structured_content["kind"] == "invalid_args"
     assert "sel" in result.structured_content["message"]
     assert await _points(client) == []
+
+
+async def test_a_literal_element_whose_reference_fails_rebinds_a_reused_name(client):
+    # Stage-2 review finding: an element whose reference cannot resolve at run
+    # time starts its step's bind list afresh, as a successful element does,
+    # and never appends to what an earlier step bound under the same name.
+    result = await _batch(
+        client,
+        [
+            {
+                "tool": "entity_create_line",
+                "args": {"x1": 0, "y1": 0, "x2": 10, "y2": 0},
+                "bind": "r",
+            },
+            {
+                "tool": "block_insert",
+                "args": {"name": "NO_SUCH_BLOCK", "x": 0, "y": 0},
+                "bind": "b",
+            },
+            {
+                "tool": "entity_create_point",
+                "for_each": [1, 2],
+                "args": {"x": "$item", "y": "$b.properties.insertion.1"},
+                "bind": "r",
+            },
+            # `r` is now the element list [None, None], not the line's result.
+            {"tool": "entity_get", "args": {"handle": "$r.handle"}},
+        ],
+        on_error="continue",
+    )
+    payload = result.structured_content
+    assert not result.is_error, payload
+    assert payload["ok"] is False
+    rows = payload["results"]
+    assert [row["status"] for row in rows] == ["ok", "error", "error", "error", "error"], rows
+    assert [row.get("item") for row in rows[2:4]] == [0, 1]
+    assert [row["error"]["kind"] for row in rows[2:]] == ["unresolved_ref"] * 3
+    assert "r" in payload["bindings"]
+    lines = await _entities(client, type_filter="LINE")
+    assert len(lines) == 1, "on_error='continue' keeps the line"

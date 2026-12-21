@@ -152,3 +152,25 @@ async def test_trace_issues_picks_the_newest_adding_row_and_skips_issues_without
     assert "introduced_by" not in out[1] and "trace_reason" not in out[1]
     assert out[2]["introduced_by"] is None and out[2]["trace_reason"] == "not_in_journal"
     assert "introduced_by" not in issues[0], "the input is not mutated"
+
+
+@pytest.mark.asyncio
+async def test_trace_finds_the_creating_call_behind_more_than_fifty_later_edits():
+    # Stage-2 review finding: the reader read only the 50 newest rows naming
+    # the handle, so an entity edited 51 times was called not_in_journal.
+    async with Client(server.mcp) as client:
+        await _call(client, "drawing_new")
+        await _call(client, "drawing_apply_iso_layers", {"standard": "mech"})
+        red = await _call(
+            client,
+            "entity_create_line",
+            {"x1": 0, "y1": 0, "x2": 10, "y2": 0, "layer": "GEOMETRY", "color": 1},
+        )
+        for _ in range(51):
+            await _call(client, "entity_move", {"handle": red["handle"], "dx": 1, "dy": 0})
+        traced = await _call(client, "drawing_critique", {"focus": FOCUS, "trace": True})
+
+    issue = _by(traced, "GEOMETRY", "color_not_bylayer")
+    assert issue["handles"] == [red["handle"]]
+    assert "trace_reason" not in issue, issue
+    assert issue["introduced_by"]["tool"] == "entity_create_line"

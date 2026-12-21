@@ -5686,6 +5686,19 @@ def _batch_loop(name: str, item: Any, index: int) -> dict[str, Any]:
     return {name: item, f"{name}_index": index}
 
 
+def _batch_collect(bindings: dict[str, Any], plan: dict, value: Any) -> None:
+    """One element of a literal ``for_each`` list into its step's ``bind`` (AC1).
+
+    The bind is the list of every element's result, ``None`` where it failed.
+    Element 0 starts the list afresh, whether it ran or its reference failed,
+    so a name an earlier step bound is rebound, never appended to.
+    """
+    bind = plan["_bind"]
+    if plan.get("item") == 0 or not isinstance(bindings.get(bind), list):
+        bindings[bind] = []
+    bindings[bind].append(value)
+
+
 def _batch_for_each_items(ref: str, bindings: dict[str, Any]) -> list:
     """The list a ``$ref`` ``for_each`` names, resolved against ``bindings``.
 
@@ -7001,16 +7014,12 @@ async def cad_batch(
             except BatchReferenceError as exc:
                 results.append(_step_error(row, "unresolved_ref", exc, position, name))
                 if plan.get("_collect") and plan["_bind"]:
-                    bindings.setdefault(plan["_bind"], []).append(None)
+                    _batch_collect(bindings, plan, None)
                 continue
             row, structured, ok = await _run_call(position, plan, args)
             results.append(row)
             if plan.get("_collect") and plan["_bind"]:
-                # AC1: an element of a literal for_each list; its step's bind
-                # is the list of every element's result (None where it failed).
-                if plan.get("item") == 0:
-                    bindings[plan["_bind"]] = []
-                bindings.setdefault(plan["_bind"], []).append(structured if ok else None)
+                _batch_collect(bindings, plan, structured if ok else None)
             elif ok and plan["_bind"]:
                 bindings[plan["_bind"]] = structured
             if not ok and mode == "rollback":
@@ -9279,7 +9288,7 @@ async def drawing_critique(
 
 async def _trace_critique_rows(ctx, rows: list[dict]) -> list[dict]:
     """``drawing_critique(trace=True)``: each issue's creating call from the journal (AC3)."""
-    from engineering.critique_trace import trace_issues
+    from engineering.critique_trace import added_handles, trace_issues
 
     backend = _backend(ctx)
     journal = _operations_journal(ctx.lifespan_context)
@@ -9294,15 +9303,23 @@ async def _trace_critique_rows(ctx, rows: list[dict]) -> list[dict]:
             lineage_id = None
 
     async def history(handle: str) -> list[dict]:
+        # Any number of later calls may name the handle (a move, a colour set)
+        # before the one that created it: widen the window - 50 rows, then four
+        # times as many - until a row added it or no older row names it.
         if not document_id:
             return []
-        return journal.history(
-            document_id,
-            limit=50,
-            handle=handle,
-            skip=lambda name: not _mutating_tool(name),
-            lineage_id=lineage_id,
-        )
+        limit = 50
+        while True:
+            found = journal.history(
+                document_id,
+                limit=limit,
+                handle=handle,
+                skip=lambda name: not _mutating_tool(name),
+                lineage_id=lineage_id,
+            )
+            if len(found) < limit or any(handle in added_handles(row) for row in found):
+                return found
+            limit *= 4
 
     return await trace_issues(rows, history)
 
