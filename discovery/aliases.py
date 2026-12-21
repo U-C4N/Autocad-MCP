@@ -2468,6 +2468,16 @@ TOOL_ALIASES: dict[str, ToolAliases] = {
             "kat plani alanlari",
         ),
     ),
+    "lift_to_model": ToolAliases(
+        acad=(),
+        synonyms=(
+            "convert lines to walls",
+            "turn plain lines into walls",
+            "recognise walls in a foreign plan",
+            "tag foreign p&id blocks",
+            "make a dumb drawing intelligent",
+        ),
+    ),
     "arch_schedule": ToolAliases(
         acad=("TABLE",),
         synonyms=(

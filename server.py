@@ -9593,6 +9593,63 @@ async def entity_select_smart(
     )
 
 
+@cad_tool(
+    summary="Lift foreign lines and blocks into wall and P&ID records; never moves geometry.",
+    cost="mutate",
+)
+@mcp.tool(
+    annotations={"title": "Lift Foreign Geometry To Model", "readOnlyHint": False},
+    tags={"premium", "modify"},
+)
+async def lift_to_model(
+    kind: Annotated[str, "walls | pid_symbols"],
+    material: Annotated[
+        str | None, "Wall material (arch materials table); required to apply walls"
+    ] = None,
+    layer: Annotated[str | None, "Read only this source layer"] = None,
+    region: Annotated[list[float] | None, "[x0, y0, x1, y1]: only entities wholly inside"] = None,
+    thickness_min: Annotated[float, "Smallest wall thickness paired (mm)"] = 50.0,
+    thickness_max: Annotated[float, "Largest wall thickness paired (mm)"] = 500.0,
+    dry_run: Annotated[bool, "Report candidates only (default)"] = True,
+    ctx: Context = None,
+) -> dict:
+    """Give a foreign drawing our model records without moving anything.
+
+    `walls`: parallel LINE pairs (within 0.5 deg, overlapping by half the
+    shorter, `thickness_min`-`thickness_max` apart, closest first) become wall
+    candidates {handles, axis, thickness}; applying moves each pair onto the
+    arch wall layer and writes an ACADMCP_ARCH wall record (needs `material`),
+    so `arch_rooms_detect` reads the room at 1.0. `pid_symbols`: an INSERT whose
+    TAG parses gets a `lifted` ACADMCP_PID record; `pid_graph` still reports it
+    heuristic at 0.6. Every rejected entity is in `omitted` with its reason.
+
+    Only layers and XDATA change: handles and coordinates stay, no entity is
+    added or deleted; the apply runs in one transaction. Returns
+    {candidates, lifted, omitted, changes}. Refused (invalid_args): another
+    kind, a missing or unknown material, a malformed region or range.
+    """
+    from engineering.errors import InvalidArgsError
+    from engineering.lift import LiftArgsError
+    from engineering.lift import lift_to_model as _lift
+
+    await ctx.info(f"lift_to_model: kind={kind!r} dry_run={dry_run}")
+    try:
+        return await _lift(
+            _backend(ctx),
+            kind,
+            material=material,
+            layer=layer,
+            region=region,
+            thickness_min=thickness_min,
+            thickness_max=thickness_max,
+            dry_run=dry_run,
+        )
+    except LiftArgsError as exc:
+        raise InvalidArgsError(f"invalid_args: {exc}") from exc
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+
+
 # ---------------------------------------------------------------------------
 # ── SECTION 14: GD&T (ISO 1101 / ASME Y14.5) ────────────────────────────────
 # ---------------------------------------------------------------------------

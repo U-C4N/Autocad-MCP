@@ -3,6 +3,11 @@
 Rules the reader keeps (spec §9.4): it never modifies the drawing, it reads
 geometry from the drawing rather than the catalogue, and confidence is the
 minimum of its inputs — never raised by agreement between heuristics.
+
+A symbol payload marked ``lifted`` (written by ``lift_to_model`` from a tag
+attribute that parsed) is still that heuristic: the node is reported as
+``source: "heuristic"`` at 0.6 with ``lifted: true``, never as ``xdata`` -
+persisting a parse does not make it more certain.
 """
 
 from __future__ import annotations
@@ -90,6 +95,8 @@ class _Node:
     tag: str | None = None
     tag_source: str | None = None
     notes: list[str] = field(default_factory=list)
+    #: A lift_to_model record: reported, never trusted above the heuristic.
+    lifted: bool = False
 
     def to_dict(self, include_box: bool = False) -> dict:
         parsed = None
@@ -118,6 +125,8 @@ class _Node:
             "confidence": self.confidence,
             "notes": list(self.notes),
         }
+        if self.lifted:
+            out["lifted"] = True
         if include_box:
             # The drawn box (attributes excluded) pid_line_through_symbol reads;
             # internal to a critique run, never in pid_graph's answer.
@@ -453,8 +462,15 @@ async def build_graph(
                     p.name: (p.x, p.y, p.direction_deg, p.kind, p.radius) for p in catalogued.ports
                 },
             }
+        lifted = bool(payload and payload.get("kind") == "symbol" and payload.get("lifted"))
+        if lifted and not include_foreign:
+            # a lifted block is still a foreign block, read by its tag
+            continue
         if payload and payload.get("kind") == "symbol":
-            source = "catalog" if name.startswith("PID_") else "xdata"
+            if lifted:
+                source = "heuristic"
+            else:
+                source = "catalog" if name.startswith("PID_") else "xdata"
             family = payload.get("family")
             node = _Node(
                 kind=FAMILY_KIND.get(family, "equipment"),
@@ -462,6 +478,7 @@ async def build_graph(
                 symbol=payload.get("symbol"),
                 source=source,
                 confidence=CONFIDENCE[source],
+                lifted=lifted,
                 **base,
             )
             if catalogued is not None:

@@ -638,6 +638,11 @@ async def test_tool_group_sizes_are_unchanged():
 
     1.8.1 adds `nest_parts` (the cutting layout on stock sheets) to
     `mechanical` (15 -> 16): 258 tools.
+
+    `lift_to_model` (lifting foreign lines and blocks into wall and P&ID
+    records) is tagged `premium` and `modify`; it spans the arch and pid
+    domains, so it carries no pack tag, stays in `core` and files under
+    `premium` (12 -> 13): 259 tools.
     """
     sizes = {label: len(names) for label, names in (await server._tool_groups()).items()}
     assert sizes == {
@@ -659,7 +664,7 @@ async def test_tool_group_sizes_are_unchanged():
         "page_setup": 6,
         "pid": 10,  # + pid_project (1.8-21)
         "plant": 2,
-        "premium": 12,
+        "premium": 13,  # + lift_to_model
         "sheet": 11,
         "solids": 5,
         "styles": 10,
@@ -670,4 +675,4 @@ async def test_tool_group_sizes_are_unchanged():
         "validation": 1,
         "view": 4,
     }
-    assert sum(sizes.values()) == 258
+    assert sum(sizes.values()) == 259
