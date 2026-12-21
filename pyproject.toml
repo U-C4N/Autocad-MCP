@@ -105,10 +105,10 @@ full = [
 ]
 
 [project.scripts]
-autocad-mcp = "server:main"
+autocad-mcp = "cli:main"
 # Alias matching the PyPI distribution name so `uvx autocad-mcp-pro` works
 # without a --from indirection (MCP registry / uvx convention).
-autocad-mcp-pro = "server:main"
+autocad-mcp-pro = "cli:main"
 
 # PEP 735 dependency group (was [tool.uv] dev-dependencies, which uv now warns
 # is deprecated). The standard spelling is understood by uv *and* by pip >=25.1
@@ -139,6 +139,8 @@ build-backend = "hatchling.build"
 # explicit file selection (GH issue #2). server.py imports config + security.
 only-include = [
     "server.py",
+    "cli.py",
+    "doctor.py",
     "config.py",
     "security.py",
     "security_lisp.py",

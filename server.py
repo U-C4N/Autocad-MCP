@@ -75,8 +75,8 @@ from engineering.errors import (
     stale_of,
 )
 from engineering.fits import fit_lookup
-from engineering.tolerances import TOL_LOWER_DESCRIPTION, deviation_report
 from engineering.measure import is_self_intersecting, polygon_area_perimeter
+from engineering.tolerances import TOL_LOWER_DESCRIPTION, deviation_report
 from security import (
     DIRECTORY,
     KINDS_DRAWING,
@@ -7568,8 +7568,9 @@ async def system_status(
         "p50/p95 ms (live: the per-job queue/guard/work/refresh/counter ms too).",
     ] = False,
     detail: Annotated[
-        Literal["summary", "operations"],
-        "operations: the 1.7 list of the last 20 records (this release only).",
+        Literal["summary", "operations", "doctor"],
+        "operations: the 1.7 list of the last 20 records (this release only); "
+        "doctor: add the `autocad-mcp doctor` report.",
     ] = "summary",
     ctx: Context = None,
 ) -> dict:
@@ -7604,6 +7605,9 @@ async def system_status(
     `metrics` (only with metrics=True) counts this connection's earlier calls
     (`session`: calls, by_tool, result_bytes, errors_by_kind, p50_ms, p95_ms)
     and, live, `com_run`: each COM job's queue/guard/work/refresh/counter ms.
+
+    `doctor` (only with detail="doctor") is the `autocad-mcp doctor` report,
+    `{ok, version, checks: [{id, status, summary, detail, fix}]}`; read-only.
     """
     b = ctx.lifespan_context.get("backend")
     journal = _operations_journal(ctx.lifespan_context)
@@ -7629,6 +7633,8 @@ async def system_status(
         if metrics:
             out["metrics"] = _metrics_payload(ctx, None)
         out["policy"] = policy.describe()
+        if detail == "doctor":
+            out["doctor"] = await _doctor_report()
         return out
     try:
         status = await b.system_status()
@@ -7660,7 +7666,20 @@ async def system_status(
         status["metrics"] = _metrics_payload(ctx, b)
     # 1.8-17: the tool policy in force (READ_ONLY, allow/deny lists, MAX_TOOL_COST).
     status["policy"] = policy.describe()
+    if detail == "doctor":
+        status["doctor"] = await _doctor_report()
     return status
+
+
+async def _doctor_report() -> dict:
+    """AC11: the ``autocad-mcp doctor`` report (``run_checks(live=False)``).
+
+    Read-only and never raising; it runs on a worker thread because it reads
+    the registry, the process list and the client config files.
+    """
+    import doctor
+
+    return await asyncio.to_thread(doctor.run_checks, live=False)
 
 
 def _abandoned_job_of(backend) -> dict | None:
