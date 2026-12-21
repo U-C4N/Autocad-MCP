@@ -101,6 +101,7 @@ def test_the_table_declares_every_kind_once_with_a_known_category():
         "process_exit",
         "lisp_runtime_error",
         "lisp_not_executed",
+        "cad_connection_lost",
     ):
         assert kind in errors.ERROR_KINDS, kind
     assert server.BATCH_ERROR_KINDS == errors.ERROR_KINDS
@@ -129,6 +130,7 @@ def test_every_kind_attribute_the_code_raises_is_declared():
         errors.PathRefusedError,
         errors.LispRuntimeError,
         errors.LispNotExecutedError,
+        errors.CadConnectionLostError,
     ]
     for cls in raised:
         assert cls.kind in errors.ERROR_KINDS, cls
@@ -813,3 +815,92 @@ async def test_a_non_retryable_refusal_still_replays_under_its_operation_id(clie
     again = await client.call_tool("entity_move", args, raise_on_error=False, meta=meta)
     assert again.structured_content["replayed"] is True
     assert again.structured_content["retryable"] is False
+
+
+# ── #35: AutoCAD closed, restarted or dropped the connection ────────────────
+
+_RPC_E_DISCONNECTED = -2147417848
+
+
+def _disconnected(*_args):
+    raise _FakeComError(_RPC_E_DISCONNECTED, "The object invoked has disconnected.", None, None)
+
+
+class _LostDocs:
+    @property
+    def Count(self):
+        _disconnected()
+
+
+def test_cad_connection_lost_is_declared_with_its_row():
+    kinds = errors.ERROR_KINDS
+    assert kinds.index("cad_connection_lost") == kinds.index("cad_not_running") + 1
+    spec = errors.describe("cad_connection_lost")
+    assert spec.category == "dependency" and spec.retryable is True
+    assert spec.hint == (
+        "AutoCAD closed, restarted or dropped the connection; the next call reattaches."
+    )
+    assert len(spec.hint) <= 90
+    assert errors.retryable_for("cad_connection_lost", "refused") is True
+    assert errors.retryable_for("cad_connection_lost", "unknown_commit") is False
+
+
+@pytest.mark.asyncio
+async def test_a_drop_before_the_document_is_refused_and_retryable(com, seat, monkeypatch):
+    await com.system_get_variable("LTSCALE")
+
+    async def make():
+        return com
+
+    monkeypatch.setattr(server, "_make_backend", make)
+    async with Client(server.mcp) as connected:
+        live = seat.Documents
+        seat.Documents = _LostDocs()  # AutoCAD went away before the job's first read
+        try:
+            result = await connected.call_tool(
+                "system_set_variable", {"name": "LTSCALE", "value": 2.0}, raise_on_error=False
+            )
+        finally:
+            seat.Documents = live
+        payload = result.structured_content
+        assert result.is_error is True
+        assert payload["kind"] == "cad_connection_lost"
+        assert payload["category"] == "dependency"
+        assert payload["retryable"] is True
+        assert "reattaches" in payload["hint"]
+        record = await _record(connected, payload["operation_id"])
+        assert (record["state"], record["error_kind"]) == ("refused", "cad_connection_lost")
+
+
+@pytest.mark.asyncio
+async def test_a_drop_inside_a_write_is_unknown_commit_on_both_routes(com, seat, monkeypatch):
+    await com.system_get_variable("LTSCALE")
+
+    async def make():
+        return com
+
+    monkeypatch.setattr(server, "_make_backend", make)
+    seat.ActiveDocument.SetVariable = _disconnected
+    async with Client(server.mcp) as connected:
+        result = await connected.call_tool(
+            "system_set_variable", {"name": "LTSCALE", "value": 2.0}, raise_on_error=False
+        )
+        payload = result.structured_content
+        assert payload["kind"] == "cad_connection_lost"
+        assert payload["retryable"] is False, "the write may have landed"
+        record = await _record(connected, payload["operation_id"])
+        assert (record["state"], record["error_kind"]) == ("unknown_commit", "cad_connection_lost")
+
+        batch = await connected.call_tool(
+            "cad_batch",
+            {
+                "steps": [{"tool": "system_set_variable", "args": {"name": "LTSCALE", "value": 3}}],
+                "on_error": "stop",
+            },
+            raise_on_error=False,
+        )
+        (row,) = batch.structured_content["results"]
+        assert row["error"]["kind"] == "cad_connection_lost"
+        assert row["error"]["retryable"] is False
+        step = await _record(connected, row["error"]["operation_id"])
+        assert step["state"] == "unknown_commit"

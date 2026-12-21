@@ -25,6 +25,7 @@ import pytest
 import backends.com_backend as cb
 import config
 from backends.com_backend import ComBackend
+from engineering.errors import ApplicationBusyError
 
 pytestmark = pytest.mark.asyncio
 
@@ -111,9 +112,20 @@ async def test_genuine_deadline_still_rebuilds_the_executor(com_backend, monkeyp
     assert com_backend._connected is False
     assert "app" not in cb._COM_STATE, "the cached app belongs to the abandoned thread"
 
-    # The anti-deadlock guarantee: the next call runs on the fresh executor
-    # instead of queueing behind the still-sleeping worker.
+    # #27: while the abandoned job still runs inside AutoCAD, a new call is
+    # refused at once instead of sending more work into the stuck seat.
     monkeypatch.setattr(config.settings, "com_call_timeout", 10)
+    refused_at = time.monotonic()
+    with pytest.raises(ApplicationBusyError, match="abandoned"):
+        await com_backend._run(lambda: "fresh")
+    assert time.monotonic() - refused_at < 1.0
+
+    # Once the abandoned job returned, the anti-deadlock guarantee holds: the
+    # next call runs on the fresh executor.
+    deadline = time.monotonic() + 5
+    while com_backend.abandoned_job() is not None and time.monotonic() < deadline:
+        await asyncio.sleep(0.05)
+    assert com_backend.abandoned_job() is None
     assert await asyncio.wait_for(com_backend._run(lambda: "fresh"), timeout=3) == "fresh"
 
 

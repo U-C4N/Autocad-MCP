@@ -54,6 +54,7 @@ __all__ = [
     "GATE_KINDS",
     "ROUTING_KINDS",
     "ApplicationBusyError",
+    "CadConnectionLostError",
     "CadNotRunningError",
     "CommandIncompleteError",
     "CommandRefusedError",
@@ -178,6 +179,10 @@ ERROR_KINDS = BATCH_KINDS_1_7 + (
     *CHECKPOINT_KINDS,
     # #19: CAD_LAUNCH=never and no CAD application running (CadNotRunningError).
     "cad_not_running",
+    # #35: AutoCAD closed, restarted or dropped the COM connection
+    # (CadConnectionLostError); the cached Application proxy is dropped. Kept
+    # before the #29 pair, which tests/test_com_lisp_result.py pins last.
+    "cad_connection_lost",
     # #29: system_run_lisp on COM - the expression raised (LispRuntimeError),
     # or AutoCAD never ran it and the sentinel is still in USERS1.
     "lisp_runtime_error",
@@ -308,6 +313,11 @@ ERROR_TABLE: dict[str, KindSpec] = {
     "lisp_not_executed": KindSpec(
         "input", False, "AutoCAD never ran the expression (unbalanced, or a busy prompt); check it."
     ),
+    "cad_connection_lost": KindSpec(
+        "dependency",
+        True,
+        "AutoCAD closed, restarted or dropped the connection; the next call reattaches.",
+    ),
 }
 
 #: Record states in which nothing was written (``backends/operations.py``).
@@ -383,6 +393,44 @@ class CadNotRunningError(RuntimeError):
             "only. Nothing was started or written. Open it and retry (or set "
             f"CAD_LAUNCH=auto to let the server start it).{suffix}"
         )
+
+
+class CadConnectionLostError(RuntimeError):
+    """#35: a COM error meaning the connection, not the call, failed - AutoCAD
+    closed, restarted or the RPC channel broke (``com_backend._CONNECTION_LOST``).
+    The cached Application proxy was dropped, so the next call reattaches.
+
+    ``record_state`` is what the operation record says: ``refused`` when the
+    job had not passed ``_acad_doc()``'s guard, or did not run inside a
+    ``_mutating`` call (nothing can have been written), ``unknown_commit`` when
+    a mutating job had reached the document (the write may have landed). The
+    server prefers it over the kind's default state. A ``RuntimeError``, like
+    the ``AutoCAD COM error`` it replaces; raised ``from None`` (as
+    ``CadNotRunningError``) so the envelope carries this sentence, not the
+    bare, localised HRESULT tuple."""
+
+    kind = "cad_connection_lost"
+
+    def __init__(self, hresult: int, detail: str | None = None, *, record_state: str = "refused"):
+        self.hresult = int(hresult)
+        self.detail = None if detail is None else str(detail)
+        self.record_state = "unknown_commit" if record_state == "unknown_commit" else "refused"
+        code = f"0x{self.hresult & 0xFFFFFFFF:08X}"
+        suffix = f": {self.detail}" if self.detail else ""
+        if self.record_state == "unknown_commit":
+            landed = (
+                "The call had reached the drawing, so it may have landed in part: "
+                "inspect the drawing before a retry."
+            )
+        else:
+            landed = "The call had not reached the drawing; nothing was written."
+        super().__init__(
+            f"AutoCAD closed, restarted or dropped the COM connection ({code}{suffix}). "
+            f"{landed} The cached connection was dropped; the next call reattaches."
+        )
+
+    def fields(self) -> dict:
+        return {"hresult": self.hresult, "record_state": self.record_state}
 
 
 class LispRuntimeError(RuntimeError):
@@ -942,6 +990,7 @@ def classify(exc: BaseException) -> dict:
         PathRefusedError,
         ApplicationBusyError,
         CadNotRunningError,
+        CadConnectionLostError,
         EntityNotFoundError,
         InvalidArgsError,
         DimensionRenderError,
@@ -956,6 +1005,9 @@ def classify(exc: BaseException) -> dict:
             if typed is PathRefusedError:
                 # 1.8-17: reason / extension / allowed of a write refusal.
                 row.update(getattr(found, "details", None) or {})
+            if typed is CadConnectionLostError:
+                # #35: the HRESULT and the record state the server keeps.
+                row.update(found.fields())
             return row
     found = _file_error_of(exc)
     if found is not None:

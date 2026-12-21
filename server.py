@@ -55,6 +55,7 @@ from discovery.aliases import aliases_for, tools_for_command
 from discovery.descriptions import record_wire_description
 from engineering.errors import (
     ERROR_KINDS,
+    ApplicationBusyError,
     CommandRefusedError,
     GateFailure,
     annotate,
@@ -765,24 +766,53 @@ def _interrupted_state(backend, operation_id: str, tool: str) -> str:
     return "cancelled"
 
 
-def _kind_outcome(backend, operation_id: str | None, tool: str, kind: str) -> tuple[str, str]:
+#: The record states an exception may name for itself (``record_state``, #35).
+_EXCEPTION_RECORD_STATES = frozenset({"refused", "unknown_commit", "failed"})
+
+
+def _record_state_of(exc: BaseException | None) -> str | None:
+    """The record state an exception on ``exc``'s cause chain names, or None.
+
+    #35: ``CadConnectionLostError`` knows whether its job had reached the
+    document inside a mutating call; that beats the kind's default state.
+    """
+    if exc is None:
+        return None
+    for error in cause_chain(exc):
+        state = getattr(error, "record_state", None)
+        if state in _EXCEPTION_RECORD_STATES:
+            return state
+    return None
+
+
+def _kind_outcome(
+    backend,
+    operation_id: str | None,
+    tool: str,
+    kind: str,
+    record_state: str | None = None,
+) -> tuple[str, str]:
     """``(record state, error kind)`` for an error of ``kind`` (1.8-02).
 
     A worker that outran its deadline overrides the kind: ``timed_out``, and a
-    write's record is ``unknown_commit`` - it may have landed.
+    write's record is ``unknown_commit`` - it may have landed. Otherwise the
+    state the exception named for itself (``record_state``, #35) is preferred
+    over the kind's default in ``_STATE_OF_KIND``.
     """
     timed = _timeout_kind(backend, operation_id, tool) if operation_id else None
     if timed == "unknown_commit":
         return "unknown_commit", "timed_out"
     if timed == "timed_out":
         return "failed", "timed_out"
+    if record_state in _EXCEPTION_RECORD_STATES:
+        return record_state, kind
     return _STATE_OF_KIND.get(kind, "refused"), kind
 
 
 def _exception_outcome(
     backend, operation_id: str, tool: str, exc: BaseException
 ) -> tuple[str, str]:
-    return _kind_outcome(backend, operation_id, tool, classify(exc)["kind"])
+    return _kind_outcome(backend, operation_id, tool, classify(exc)["kind"], _record_state_of(exc))
 
 
 def _result_outcome(
@@ -794,7 +824,7 @@ def _result_outcome(
         # 1.8-02: every failure now arrives here as an enveloped result, so the
         # state follows the kind, exactly as it did for a raised exception.
         kind = str(payload.get("kind") or "refused")
-        return _kind_outcome(backend, operation_id, tool, kind)
+        return _kind_outcome(backend, operation_id, tool, kind, payload.get("record_state"))
     if tool == "cad_batch" and payload.get("dry_run") is False:
         if payload.get("ok") is True:
             return "committed", None
@@ -934,7 +964,11 @@ def _error_envelope(context, exc: BaseException) -> ToolResult:
     arguments = dict(getattr(context.message, "arguments", None) or {})
     classified = classify(exc)
     state, kind = _kind_outcome(
-        backend, operation_id, _effective_tool(tool, arguments), classified["kind"]
+        backend,
+        operation_id,
+        _effective_tool(tool, arguments),
+        classified["kind"],
+        _record_state_of(exc),
     )
     spec = describe(kind)
     # 1.8-04's open / save errors: their own sentence, not the parser's or the
@@ -6469,7 +6503,11 @@ async def cad_batch(
                     row["error"]["kind"] = timed
                 row["error"]["operation_id"] = step.operation_id
                 kind = row["error"]["kind"]
-                step_state = _STATE_OF_KIND.get(kind, "refused")
+                # #35: an exception's own record state beats the kind's default
+                # (not a timed-out step's, which the deadline decided).
+                step_state = (None if timed is not None else _record_state_of(exc)) or (
+                    _STATE_OF_KIND.get(kind, "refused")
+                )
                 # 1.8-02: the direct envelope's category / retryable / hint.
                 annotate(row["error"], step_state)
                 changed = _change_summary(backend, name, step_mark, None)
@@ -7519,7 +7557,18 @@ async def system_status(
             out["metrics"] = _metrics_payload(ctx, None)
         out["policy"] = policy.describe()
         return out
-    status = await b.system_status()
+    try:
+        status = await b.system_status()
+    except ApplicationBusyError as exc:
+        # #27: a call abandoned at COM_CALL_TIMEOUT still runs inside AutoCAD,
+        # and every backend read is refused until it ends; status still answers.
+        status = {
+            "backend": getattr(b, "name", None),
+            "connected": False,
+            "error": str(exc),
+            "error_kind": exc.kind,
+        }
+    status["abandoned_job"] = _abandoned_job_of(b)
     status["server"] = "AutoCAD MCP Pro"
     if tool_count is not None:
         status["tool_count"] = tool_count
@@ -7537,6 +7586,19 @@ async def system_status(
     # 1.8-17: the tool policy in force (READ_ONLY, allow/deny lists, MAX_TOOL_COST).
     status["policy"] = policy.describe()
     return status
+
+
+def _abandoned_job_of(backend) -> dict | None:
+    """#27: the live call abandoned at COM_CALL_TIMEOUT still running, or None
+    (always None headless: the ezdxf engine has no such job)."""
+    reader = getattr(backend, "abandoned_job", None)
+    if not callable(reader):
+        return None
+    try:
+        return reader()
+    except Exception as exc:  # noqa: BLE001 - a status read never fails over it
+        log.debug("abandoned_job: %s", exc)
+        return None
 
 
 @cad_tool(summary="Ask the active backend which features it really supports.", cost="read")

@@ -31,6 +31,7 @@ from typing import Any
 import config
 from engineering.errors import (
     ApplicationBusyError,
+    CadConnectionLostError,
     CadNotRunningError,
     CommandIncompleteError,
     EntityNotFoundError,
@@ -134,6 +135,27 @@ _RPC_E_CALL_REJECTED = -2147418111
 #: ``RPC_E_SERVERCALL_RETRYLATER``: the same "busy, did not run" answer from a
 #: message filter that asks the caller to retry.
 _RPC_E_SERVERCALL_RETRYLATER = -2147417846
+
+#: #35: HRESULTs that mean the connection, not the call, failed - AutoCAD
+#: closed, restarted or the RPC channel broke. ``ComBackend._run`` drops the
+#: cached Application proxy on each and raises ``CadConnectionLostError``, so
+#: the next call reattaches instead of talking to a dead proxy; a handle lookup
+#: (``_NOT_A_HANDLE_ANSWER``) never reads one as "no such entity". The three
+#: ``_run`` dropped the proxy on before 1.8.x (0x80040102, 0x800401F3,
+#: 0x8001010E), RPC_E_DISCONNECTED (0x80010108), RPC_S_SERVER_UNAVAILABLE
+#: (0x800706BA), RPC_S_CALL_FAILED (0x800706BE) and CO_E_OBJNOTCONNECTED
+#: (0x800401FD).
+_CONNECTION_LOST = frozenset(
+    {
+        -2147221246,
+        -2147221005,
+        -2147417842,
+        -2147417848,
+        -2147023174,
+        -2147023170,
+        -2147220995,
+    }
+)
 
 #: How long a refused member lookup is waited out before it is raised as
 #: ``RejectedLookupError``. MEASURED on AutoCAD 2026 (``benchmarks/perf_com.py``,
@@ -270,7 +292,7 @@ class _JobGuard:
     COM thread when the job ends (a COM proxy must not be released elsewhere).
     """
 
-    __slots__ = ("backend", "doc", "touched", "space")
+    __slots__ = ("backend", "doc", "touched", "space", "reached")
 
     def __init__(self, backend):
         self.backend = backend
@@ -282,6 +304,10 @@ class _JobGuard:
         #: layout's block in this job (1.8-05): ``_entity_info`` names that
         #: space on an entity it owns.
         self.space = None
+        #: #35: the job passed the bound-document check and holds the
+        #: document; from here a mutating job may have written. Never reset
+        #: within a job (``_run`` reads it after the job ended).
+        self.reached = False
 
     def __call__(self, app):
         if self.doc is None:
@@ -289,6 +315,7 @@ class _JobGuard:
             counted = _job_clock_get("counter")
             try:
                 self.doc = self.backend._guard(app)
+                self.reached = True
             finally:
                 # the operator-edit counter runs inside the guard; it is booked
                 # as ``counter`` (``_timed_counter_start``), never twice
@@ -838,20 +865,9 @@ def _acad_doc():
 
 
 #: HRESULTs ``HandleToObject`` may answer that are about the connection, not
-#: the handle: the call was refused or the server went away, so the handle is
-#: not known to be missing. The three ``ComBackend._run`` drops the
-#: Application proxy on, plus RPC_E_CALL_REJECTED, RPC_E_DISCONNECTED
-#: (0x80010108) and RPC_S_SERVER_UNAVAILABLE (0x800706BA).
-_NOT_A_HANDLE_ANSWER = frozenset(
-    {
-        _RPC_E_CALL_REJECTED,
-        -2147221246,
-        -2147221005,
-        -2147417842,
-        -2147417848,
-        -2147023174,
-    }
-)
+#: the handle: the call was refused (RPC_E_CALL_REJECTED) or the server went
+#: away (``_CONNECTION_LOST``, #35), so the handle is not known to be missing.
+_NOT_A_HANDLE_ANSWER = frozenset({_RPC_E_CALL_REJECTED}) | _CONNECTION_LOST
 
 
 def _handle_to_object(doc, handle):
@@ -3246,6 +3262,10 @@ def _mutating(method):
             # adds the busy seat): the revision stays.
             refused = True
             raise
+        except CadConnectionLostError as exc:
+            # #35: a drop met before the job reached the document wrote nothing.
+            refused = exc.record_state == "refused"
+            raise
         finally:
             _MUTATION_PROBE.reset(token)
             if probe["reached"] and outer is not None:
@@ -3277,6 +3297,10 @@ class ComBackend(ComCheckpoints, AutoCADBackend):
         self._run_breakdown = RunBreakdown()
         self._connected = False
         self._transaction_active = False
+        # #27: the call abandoned at COM_CALL_TIMEOUT whose worker still runs
+        # inside AutoCAD ({future, tool, operation_id, since, monotonic}); every
+        # `_run` is refused while it is not done (``abandoned_job``).
+        self._abandoned: dict | None = None
         self._document_scope_key: tuple[str, str] | None = None
         # v1.7.0 (B11): the bound document and every document this session has
         # bound, keyed by (application, Name, FullName) -> {"document_id",
@@ -4017,11 +4041,23 @@ class ComBackend(ComCheckpoints, AutoCADBackend):
         """
         if self._executor is None:
             raise RuntimeError("ComBackend not connected. Call connect() first.")
+        abandoned = self.abandoned_job()
+        if abandoned is not None:
+            # #27: AutoCAD is still inside the abandoned call; more work sent
+            # now would queue behind it (or interleave with it) on the seat.
+            raise ApplicationBusyError(
+                f"AutoCAD is still running the abandoned call {abandoned['tool']} "
+                f"(abandoned at COM_CALL_TIMEOUT {abandoned['seconds']:.1f} s ago, "
+                f"operation {abandoned['operation_id']}). Nothing was sent. Wait for "
+                "it to finish (press ESC in AutoCAD to end a waiting command), then "
+                "send the call again; system_status reports abandoned_job until then."
+            )
         loop = asyncio.get_running_loop()
         timeout = config.settings.com_call_timeout
         started = time.time()
         document = self._document_label()
         guard = _JobGuard(self)
+        mutating = _MUTATION_PROBE.get() is not None
         # B12: a thread pool copies no context, so the operation id travels into
         # the STA job explicitly - code on the COM thread and the call_outcomes
         # rows below see the id the caller runs under.
@@ -4102,6 +4138,14 @@ class ComBackend(ComCheckpoints, AutoCADBackend):
             # single-thread executor so the next call doesn't queue behind the
             # stuck one and time out too. Drop the cached COM app for the same
             # reason — the new thread must re-Dispatch in its own apartment.
+            # #27: keep the abandoned job; every `_run` is refused until it ends.
+            self._abandoned = {
+                "future": work,
+                "tool": real_call_name(func),
+                "operation_id": operation_id,
+                "since": started,
+                "monotonic": time.monotonic(),
+            }
             stuck = self._executor
             self._executor = self._new_executor()
             if stuck is not None:
@@ -4125,9 +4169,15 @@ class ComBackend(ComCheckpoints, AutoCADBackend):
             ) from e
         except _COM_ERROR as e:
             hr = e.args[0] if e.args else 0
-            if hr in (-2147221246, -2147221005, -2147417842):
+            if hr in _CONNECTION_LOST:
+                # #35: the proxy is dead; the next call reattaches. Whether
+                # anything was written decides the record: a mutating job that
+                # had passed the bound-document guard may have landed.
                 _drop_app()
                 self._connected = False
+                state = "unknown_commit" if (mutating and guard.reached) else "refused"
+                detail = e.args[1] if len(e.args) > 1 and e.args[1] else None
+                raise CadConnectionLostError(hr, detail, record_state=state) from None
             message = f"AutoCAD COM error ({hr:#010x}): {e.args[1] if len(e.args) > 1 else e}"
             # DISP_E_EXCEPTION carries AutoCAD's own words in the excepinfo
             # (``Key not found``); the localised args[1] alone hides them.
@@ -4135,6 +4185,26 @@ class ComBackend(ComCheckpoints, AutoCADBackend):
             if isinstance(info, tuple) and len(info) > 2 and info[2]:
                 message += f" ({info[2]})"
             raise RuntimeError(message) from e
+
+    def abandoned_job(self) -> dict | None:
+        """The call abandoned at ``COM_CALL_TIMEOUT`` that AutoCAD still runs (#27).
+
+        ``{tool, operation_id, since, seconds}`` (``since`` a wall-clock time,
+        ``seconds`` its age), or None - also once the abandoned worker returned,
+        which clears it, so the next ``_run`` goes through again.
+        """
+        abandoned = getattr(self, "_abandoned", None)
+        if abandoned is None:
+            return None
+        if abandoned["future"].done():
+            self._abandoned = None
+            return None
+        return {
+            "tool": abandoned["tool"],
+            "operation_id": abandoned["operation_id"],
+            "since": abandoned["since"],
+            "seconds": round(time.monotonic() - abandoned["monotonic"], 1),
+        }
 
     def _record_breakdown(
         self, submitted: float, began: float, ended: float, ran_ms: float, clock: dict
@@ -9627,7 +9697,9 @@ class ComBackend(ComCheckpoints, AutoCADBackend):
             ss_name = f"_REGION_{uuid.uuid4().hex[:8]}"
             ss = doc.SelectionSets.Add(ss_name)
             try:
-                ss.SelectCrossing(_apoint(x1, y1), _apoint(x2, y2))
+                # #22: ActiveX has no SelectCrossing; a crossing window is
+                # Select(acSelectionSetCrossing = 1, corner1, corner2).
+                ss.Select(1, _apoint(x1, y1), _apoint(x2, y2))
                 results = []
                 for i in range(ss.Count):
                     try:
