@@ -81,3 +81,75 @@ def build_dim_override(
 
     text = text_override if text_override not in (None, "") else None
     return override, text
+
+
+#: The one description of ``tol_lower`` the toleranced dimension tools share (#24).
+TOL_LOWER_DESCRIPTION = (
+    "Lower deviation as a magnitude: 0.1 prints -0.1; a negative value puts the "
+    "lower deviation above nominal (p6-style fits)."
+)
+
+
+def deviation_texts(
+    tol_upper: float,
+    tol_lower: float,
+    decimals: int = 2,
+    suppress_zeros: int = 0,
+) -> tuple[str, str]:
+    """Return ``(upper_text, lower_text)`` as a deviation tolerance is drawn.
+
+    Reads DIMTP / DIMTM out of :func:`build_dim_override` - the override the
+    dimension is written with - and formats them with ezdxf's tolerance rule
+    (the upper value carries the sign of DIMTP, the lower the sign of -DIMTM;
+    equal values draw one ``±`` value, returned for both). ``decimals`` is
+    DIMTDEC and ``suppress_zeros`` DIMTZIN.
+    """
+    from ezdxf.render.dim_base import format_text, sign_char
+
+    override, _ = build_dim_override(tol_upper, tol_lower, "deviation")
+    upper = float(override["dimtp"])
+    lower = float(override["dimtm"])
+
+    def fmt(value: float) -> str:
+        return format_text(abs(value), dimdec=decimals, dimzin=suppress_zeros)
+
+    if upper == lower:
+        text = "\u00b1" + fmt(upper)
+        return text, text
+    return sign_char(upper) + fmt(upper), sign_char(-lower) + fmt(lower)
+
+
+def deviation_report(
+    tol_upper: float | None,
+    tol_lower: float | None,
+    tol_mode: str,
+    *,
+    fit_given: bool = False,
+) -> tuple[dict | None, list[str]]:
+    """Return ``(tolerance, warnings)`` for a dimension tool's result.
+
+    ``tolerance`` is ``{mode, upper, lower, upper_text, lower_text}`` in
+    deviation mode, else None. A negative ``tol_lower`` the caller typed (no
+    ``fit``) is kept - p6-style fits need it - and warned about, because it
+    prints a plus sign.
+    """
+    if (tol_mode or "none").strip().lower() != "deviation":
+        return None, []
+    if tol_upper is None or tol_lower is None:
+        return None, []
+    upper_text, lower_text = deviation_texts(tol_upper, tol_lower)
+    tolerance = {
+        "mode": "deviation",
+        "upper": float(tol_upper),
+        "lower": float(tol_lower),
+        "upper_text": upper_text,
+        "lower_text": lower_text,
+    }
+    warnings: list[str] = []
+    if not fit_given and float(tol_lower) < 0:
+        mag = f"{abs(float(tol_lower)):g}"
+        warnings.append(
+            f"tol_lower={float(tol_lower):g} prints +{mag}: both deviations lie above "
+            f"nominal; pass {mag} for -{mag}."
+        )
+    return tolerance, warnings

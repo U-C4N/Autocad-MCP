@@ -73,6 +73,7 @@ from engineering.errors import (
     stale_of,
 )
 from engineering.fits import fit_lookup
+from engineering.tolerances import TOL_LOWER_DESCRIPTION, deviation_report
 from engineering.measure import is_self_intersecting, polygon_area_perimeter
 from security import (
     DIRECTORY,
@@ -3020,6 +3021,22 @@ def _fit_to_tolerances(
     )
 
 
+def _with_tolerance(
+    out: dict,
+    tol_upper: float | None,
+    tol_lower: float | None,
+    tol_mode: str,
+    fit: str | None,
+) -> dict:
+    """Add the drawn deviation texts and the #24 sign warning to a dimension result."""
+    tolerance, warnings = deviation_report(tol_upper, tol_lower, tol_mode, fit_given=bool(fit))
+    if tolerance is not None and isinstance(out, dict):
+        out["tolerance"] = tolerance
+        if warnings:
+            out["warnings"] = list(out.get("warnings") or []) + warnings
+    return out
+
+
 @cad_tool(
     summary="Dimension a horizontal or vertical size, with an ISO 129 tolerance or ISO 286 fit.",
     cost="mutate",
@@ -3038,7 +3055,7 @@ async def dimension_linear(
     rotation: Annotated[float, "Angle of the measured dimension (0=horizontal, 90=vertical)"] = 0.0,
     layer: Annotated[str | None, "Layer name"] = None,
     tol_upper: Annotated[float | None, "Upper deviation (mm), e.g. 0.02 for +0.02"] = None,
-    tol_lower: Annotated[float | None, "Lower deviation (mm), e.g. 0.01 for -0.01"] = None,
+    tol_lower: Annotated[float | None, TOL_LOWER_DESCRIPTION] = None,
     tol_mode: Annotated[
         str,
         Field(
@@ -3077,7 +3094,7 @@ async def dimension_linear(
         tol_mode,
         text_override,
     )
-    return _dc(result)
+    return _with_tolerance(_dc(result), tol_upper, tol_lower, tol_mode, fit)
 
 
 @cad_tool(summary="Dimension the true distance between two points, along a slope.", cost="mutate")
@@ -3137,7 +3154,7 @@ async def dimension_radius(
     leader_length: Annotated[float, "Length of the leader line"] = 10.0,
     layer: Annotated[str | None, "Layer name"] = None,
     tol_upper: Annotated[float | None, "Upper deviation (mm)"] = None,
-    tol_lower: Annotated[float | None, "Lower deviation (mm)"] = None,
+    tol_lower: Annotated[float | None, TOL_LOWER_DESCRIPTION] = None,
     tol_mode: Annotated[
         str,
         Field(
@@ -3171,7 +3188,7 @@ async def dimension_radius(
         tol_mode,
         text_override,
     )
-    return _dc(result)
+    return _with_tolerance(_dc(result), tol_upper, tol_lower, tol_mode, fit)
 
 
 @cad_tool(
@@ -3190,7 +3207,7 @@ async def dimension_diameter(
     leader_length: Annotated[float, "Leader line length"] = 10.0,
     layer: Annotated[str | None, "Layer name"] = None,
     tol_upper: Annotated[float | None, "Upper deviation (mm)"] = None,
-    tol_lower: Annotated[float | None, "Lower deviation (mm)"] = None,
+    tol_lower: Annotated[float | None, TOL_LOWER_DESCRIPTION] = None,
     tol_mode: Annotated[
         str,
         Field(
@@ -3225,7 +3242,7 @@ async def dimension_diameter(
         tol_mode,
         text_override,
     )
-    return _dc(result)
+    return _with_tolerance(_dc(result), tol_upper, tol_lower, tol_mode, fit)
 
 
 # ---------------------------------------------------------------------------
