@@ -9190,6 +9190,15 @@ async def drawing_critique(
             "form; the counts stay complete. None with summary=False = the bare list.",
         ),
     ] = None,
+    trace: Annotated[
+        bool,
+        Field(
+            default=False,
+            description="Add introduced_by {operation_id, tool, seq, label, checkpoint_before} "
+            "to each issue naming handles: the journal call that created one of them (not "
+            "later edits), or null with trace_reason not_in_journal.",
+        ),
+    ] = False,
     ctx: Context = None,
 ) -> list[dict] | dict:
     """Run premium-quality checks. Returns zero issues for a clean drawing.
@@ -9226,6 +9235,8 @@ async def drawing_critique(
     shared: dict = {}
     issues = await _backend(ctx).drawing_critique(focus, shared=shared)
     rows = [_dc(i) for i in issues]
+    if trace:
+        rows = await _trace_critique_rows(ctx, rows)
     if not (report or summary or limit is not None):
         return rows
     out = (
@@ -9238,6 +9249,36 @@ async def drawing_critique(
         snap = (shared.get(QA_SNAPSHOT_KEY) or (None, None))[0]
         out["coverage"] = ledger.report(snap.layouts if snap is not None else ())
     return out
+
+
+async def _trace_critique_rows(ctx, rows: list[dict]) -> list[dict]:
+    """``drawing_critique(trace=True)``: each issue's creating call from the journal (AC3)."""
+    from engineering.critique_trace import trace_issues
+
+    backend = _backend(ctx)
+    journal = _operations_journal(ctx.lifespan_context)
+    identity = backend.document_identity() or {}
+    document_id = identity.get("document_id")
+    lineage_id = None
+    reader = getattr(backend, "active_lineage", None)
+    if callable(reader):
+        try:
+            lineage_id = reader()
+        except Exception:  # a lineage widens the search; never a reason to fail it
+            lineage_id = None
+
+    async def history(handle: str) -> list[dict]:
+        if not document_id:
+            return []
+        return journal.history(
+            document_id,
+            limit=50,
+            handle=handle,
+            skip=lambda name: not _mutating_tool(name),
+            lineage_id=lineage_id,
+        )
+
+    return await trace_issues(rows, history)
 
 
 @cad_tool(
