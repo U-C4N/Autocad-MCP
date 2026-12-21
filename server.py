@@ -477,6 +477,9 @@ _STATE_OF_KIND = {
     "process_exit": "unknown_commit",
     # K1: no route converted the DWG; nothing was opened.
     "dwg_conversion_failed": "refused",
+    # #29: the expression ran and raised / AutoCAD never ran it.
+    "lisp_runtime_error": "failed",
+    "lisp_not_executed": "refused",
 }
 
 

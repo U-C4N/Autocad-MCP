@@ -63,6 +63,8 @@ __all__ = [
     "HandEditedTaggedEntityError",
     "InvalidArgsError",
     "KindSpec",
+    "LispNotExecutedError",
+    "LispRuntimeError",
     "ModelDriftError",
     "PathRefusedError",
     "PolicyRefusedError",
@@ -176,6 +178,10 @@ ERROR_KINDS = BATCH_KINDS_1_7 + (
     *CHECKPOINT_KINDS,
     # #19: CAD_LAUNCH=never and no CAD application running (CadNotRunningError).
     "cad_not_running",
+    # #29: system_run_lisp on COM - the expression raised (LispRuntimeError),
+    # or AutoCAD never ran it and the sentinel is still in USERS1.
+    "lisp_runtime_error",
+    "lisp_not_executed",
 )
 
 
@@ -296,6 +302,12 @@ ERROR_TABLE: dict[str, KindSpec] = {
         True,
         "Open AutoCAD (or set CAD_LAUNCH=auto to let the server start it) and retry.",
     ),
+    "lisp_runtime_error": KindSpec(
+        "input", False, "The expression raised in AutoCAD; fix it - the message is AutoCAD's own."
+    ),
+    "lisp_not_executed": KindSpec(
+        "input", False, "AutoCAD never ran the expression (unbalanced, or a busy prompt); check it."
+    ),
 }
 
 #: Record states in which nothing was written (``backends/operations.py``).
@@ -370,6 +382,35 @@ class CadNotRunningError(RuntimeError):
             f"{self.progid} is not running, and CAD_LAUNCH=never lets this server attach "
             "only. Nothing was started or written. Open it and retry (or set "
             f"CAD_LAUNCH=auto to let the server start it).{suffix}"
+        )
+
+
+class LispRuntimeError(RuntimeError):
+    """#29: the AutoLISP expression raised inside ``vl-catch-all-apply``;
+    ``lisp_message`` is AutoCAD's own error text, verbatim (it is localised).
+    The expression ran, so whatever it did before raising may have landed."""
+
+    kind = "lisp_runtime_error"
+
+    def __init__(self, expression: str, lisp_message: str):
+        self.expression = str(expression)
+        self.lisp_message = str(lisp_message)
+        super().__init__(f"The AutoLISP expression raised in AutoCAD: {self.lisp_message}")
+
+
+class LispNotExecutedError(RuntimeError):
+    """#29: the fresh ``!PENDING:`` sentinel written before the expression was
+    still in ``USERS1`` afterwards - AutoCAD never evaluated the expression (an
+    unbalanced form, or a prompt that swallowed it). Nothing it holds ran."""
+
+    kind = "lisp_not_executed"
+
+    def __init__(self, expression: str, sentinel: str):
+        self.expression = str(expression)
+        self.sentinel = str(sentinel)
+        super().__init__(
+            "AutoCAD never ran the AutoLISP expression: the sentinel written before "
+            "it is still in USERS1 (an unbalanced form, or a prompt took the input)."
         )
 
 
@@ -904,6 +945,8 @@ def classify(exc: BaseException) -> dict:
         EntityNotFoundError,
         InvalidArgsError,
         DimensionRenderError,
+        LispRuntimeError,
+        LispNotExecutedError,
     ):
         found = _first_of(exc, typed)
         if found is not None:

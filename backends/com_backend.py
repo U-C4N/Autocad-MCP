@@ -17,6 +17,7 @@ import io
 import logging
 import math
 import os
+import secrets
 import sys
 import threading
 import time
@@ -33,6 +34,8 @@ from engineering.errors import (
     CadNotRunningError,
     CommandIncompleteError,
     EntityNotFoundError,
+    LispNotExecutedError,
+    LispRuntimeError,
     classify,
 )
 from engineering.measure import is_self_intersecting, polygon_area_perimeter
@@ -10310,17 +10313,37 @@ class ComBackend(ComCheckpoints, AutoCADBackend):
             # N6: SendCommand is void-returning, so the value can't be read from its
             # return. Stash it in USERS1 and read it back after the form completes
             # (CMDACTIVE-polled by _safe_send_command).
-            wrapped = f'(vl-load-com)(setvar "USERS1" (vl-princ-to-string (progn {expression})))'
+            # #29: a fresh sentinel goes into USERS1 first, so a value an earlier
+            # call left there is never reported; the expression runs inside
+            # vl-catch-all-apply and its result comes back tagged OK: / ERR:.
+            # One SendCommand, so nothing can run between the three forms.
+            sentinel = f"!PENDING:{secrets.token_hex(8)}"
+            wrapped = (
+                f'(vl-load-com)(setvar "USERS1" "{sentinel}")'
+                "((lambda (acadmcp:r) (setvar \"USERS1\" "
+                "(if (vl-catch-all-error-p acadmcp:r) "
+                "(strcat \"ERR:\" (vl-catch-all-error-message acadmcp:r)) "
+                "(strcat \"OK:\" (vl-princ-to-string acadmcp:r)))))"
+                f" (vl-catch-all-apply (quote (lambda () (progn {expression}))) nil))"
+            )
             self._safe_send_command(doc, wrapped)
             try:
                 result = doc.GetVariable("USERS1")
             except Exception as exc:  # optional read: the expression already ran
                 log.debug("doc.GetVariable(USERS1) failed, reporting nil: %s", exc)
                 result = None
+            text = None if result is None else str(result)
+            if text == sentinel:
+                raise LispNotExecutedError(expression, sentinel)
+            if text is not None and text.startswith("ERR:"):
+                raise LispRuntimeError(expression, text[len("ERR:") :])
+            if text is not None and text.startswith("OK:"):
+                text = text[len("OK:") :]
+            # Neither tag nor sentinel: the 1.7 reading of whatever is there.
             return {
                 "ok": True,
                 "expression": expression,
-                "result": str(result) if result not in (None, "") else "nil",
+                "result": text if text not in (None, "") else "nil",
             }
 
         return await self._run(_sync)

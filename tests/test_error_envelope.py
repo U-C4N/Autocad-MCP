@@ -99,6 +99,8 @@ def test_the_table_declares_every_kind_once_with_a_known_category():
         "save_verify_failed",
         "save_failed",
         "process_exit",
+        "lisp_runtime_error",
+        "lisp_not_executed",
     ):
         assert kind in errors.ERROR_KINDS, kind
     assert server.BATCH_ERROR_KINDS == errors.ERROR_KINDS
@@ -125,6 +127,8 @@ def test_every_kind_attribute_the_code_raises_is_declared():
         errors.CommandIncompleteError,
         errors.InvalidArgsError,
         errors.PathRefusedError,
+        errors.LispRuntimeError,
+        errors.LispNotExecutedError,
     ]
     for cls in raised:
         assert cls.kind in errors.ERROR_KINDS, cls
