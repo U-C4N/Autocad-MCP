@@ -957,6 +957,7 @@ async def test_describe_tool_carries_risk_cost_pack_and_the_alias_vocabulary():
         "acad",
         "synonyms",
         "examples",
+        "evidence",
     }
 
 

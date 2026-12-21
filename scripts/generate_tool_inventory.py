@@ -47,7 +47,7 @@ INVENTORY_REL_PATH = "docs/tool-inventory.json"
 REGENERATE_COMMAND = "python scripts/generate_tool_inventory.py"
 
 #: Bump when the document's shape changes (not when its contents change).
-SCHEMA_VERSION = 2  # 2 (1.8-14): each tool row carries its acad / synonyms
+SCHEMA_VERSION = 3  # 2 (1.8-14): acad / synonyms; 3 (1.9.0): live evidence per tool
 
 _FILE_COMMENT = (
     "GENERATED FILE - do not edit by hand. Derived from the live FastMCP "
@@ -104,9 +104,14 @@ def _tool_rows(tools: list[Any], groups: dict[str, list[str]]) -> list[dict[str,
     tags. ``acad`` and ``synonyms`` are read from ``discovery/aliases.py``
     (``aliases_for``), their single source of truth: since 1.8-14 they no
     longer ride on every tools/list entry's ``meta["cad"]``, so this snapshot
-    and ``describe_tool`` are where a reader finds them.
+    and ``describe_tool`` are where a reader finds them. ``evidence`` is the
+    tool's live smoke evidence (``live``, ``smokes``) from
+    ``discovery/evidence.json`` (``scripts/build_evidence.py``).
     """
     from discovery.aliases import aliases_for
+    from discovery.evidence import load_evidence
+
+    evidence = load_evidence()["tools"]
 
     group_of = {name: label for label, names in groups.items() for name in names}
     rows = []
@@ -123,6 +128,10 @@ def _tool_rows(tools: list[Any], groups: dict[str, list[str]]) -> list[dict[str,
                 "synonyms": list(record.synonyms) if record else [],
                 "tags": sorted(getattr(tool, "tags", None) or ()),
                 "annotations": _annotations(tool),
+                "evidence": {
+                    "live": evidence[tool.name]["live"],
+                    "smokes": list(evidence[tool.name]["smokes"]),
+                },
             }
         )
     return sorted(rows, key=lambda row: row["name"])

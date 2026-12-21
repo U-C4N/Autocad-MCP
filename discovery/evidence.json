@@ -1,0 +1,1372 @@
+{
+  "_comment": "GENERATED FILE - do not edit by hand. Tools joined with the live smoke matrix by AST; regenerate with `python scripts/build_evidence.py`.",
+  "matrix": "benchmarks/results/live/1.8.0/matrix.json",
+  "release": "1.8.0",
+  "seat": {
+    "build": "W.60.0.0 (UNICODE)",
+    "name": "AutoCAD",
+    "progid": "AutoCAD.Application",
+    "version": "25.1s",
+    "year": 2026
+  },
+  "server_sha": "da2d7f6933a1cc153e381093a24165735ad22023",
+  "tools": {
+    "analysis_bounding_box": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "analysis_entity_stats": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "analysis_find_in_region": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "analysis_layer_stats": {
+      "live": "pass",
+      "smokes": [
+        "durability",
+        "edit",
+        "settings"
+      ]
+    },
+    "analysis_list_properties": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "analysis_measure_area": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "analysis_measure_distance": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "analysis_measure_entity": {
+      "live": "pass",
+      "smokes": [
+        "edit",
+        "lisp"
+      ]
+    },
+    "analysis_select_by_layer": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "analysis_select_by_type": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "arch_catalogue_insert": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "arch_catalogue_list": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "arch_dimension_chains": {
+      "live": "partial",
+      "smokes": [
+        "arch"
+      ]
+    },
+    "arch_grid": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "arch_opening": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "arch_plan_from_spec": {
+      "live": "pass",
+      "smokes": [
+        "arch"
+      ]
+    },
+    "arch_room": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "arch_rooms_detect": {
+      "live": "pass",
+      "smokes": [
+        "arch"
+      ]
+    },
+    "arch_schedule": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "arch_stair": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "arch_symbol": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "arch_wall": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "balloon_add": {
+      "live": "pass",
+      "smokes": [
+        "mech"
+      ]
+    },
+    "batch_plot": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "block_create_from_entities": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "block_define": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "block_explode": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "block_find_references": {
+      "live": "pass",
+      "smokes": [
+        "durability",
+        "edit"
+      ]
+    },
+    "block_get_attributes": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "block_insert": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "block_list": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "block_set_attributes": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "bom_extract": {
+      "live": "pass",
+      "smokes": [
+        "mech"
+      ]
+    },
+    "bom_table": {
+      "live": "pass",
+      "smokes": [
+        "mech"
+      ]
+    },
+    "boundary_from_entities": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "boundary_trace": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "cable_takeoff": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "cad_batch": {
+      "live": "partial",
+      "smokes": [
+        "document",
+        "durability",
+        "lisp",
+        "operator_edits"
+      ]
+    },
+    "centre_marks": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "checkpoint_create": {
+      "live": "pass",
+      "smokes": [
+        "durability"
+      ]
+    },
+    "checkpoint_list": {
+      "live": "pass",
+      "smokes": [
+        "durability"
+      ]
+    },
+    "checkpoint_restore": {
+      "live": "pass",
+      "smokes": [
+        "durability",
+        "operator_edits"
+      ]
+    },
+    "construction_clear": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "construction_xline": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "data_extract": {
+      "live": "pass",
+      "smokes": [
+        "mech"
+      ]
+    },
+    "datum_feature": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "dimension_aligned": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "dimension_angular": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "dimension_auto": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "dimension_diameter": {
+      "live": "pass",
+      "smokes": [
+        "settings",
+        "verify"
+      ]
+    },
+    "dimension_linear": {
+      "live": "pass",
+      "smokes": [
+        "edit",
+        "settings",
+        "verify"
+      ]
+    },
+    "dimension_radius": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "dimstyle_create": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "dimstyle_list": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "dimstyle_modify": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "dimstyle_set_current": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "document_activate": {
+      "live": "pass",
+      "smokes": [
+        "document",
+        "mech",
+        "operator_edits",
+        "settings",
+        "space",
+        "understand",
+        "verify"
+      ]
+    },
+    "document_close": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "document_list": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "drawing_apply_iso_layers": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "drawing_apply_standard": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "drawing_audit": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "drawing_close": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "drawing_critique": {
+      "live": "partial",
+      "smokes": [
+        "document",
+        "durability",
+        "operator_edits",
+        "verify"
+      ]
+    },
+    "drawing_deliver": {
+      "live": "pass",
+      "smokes": [
+        "verify"
+      ]
+    },
+    "drawing_diff": {
+      "live": "partial",
+      "smokes": [
+        "document",
+        "mech",
+        "understand"
+      ]
+    },
+    "drawing_export_dwg": {
+      "live": "pass",
+      "smokes": [
+        "document",
+        "mech",
+        "verify"
+      ]
+    },
+    "drawing_export_dxf": {
+      "live": "pass",
+      "smokes": [
+        "render"
+      ]
+    },
+    "drawing_export_pdf": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "drawing_finalize": {
+      "live": "partial",
+      "smokes": [
+        "document",
+        "operator_edits",
+        "space",
+        "understand",
+        "verify"
+      ]
+    },
+    "drawing_history": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "drawing_info": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "drawing_new": {
+      "live": "partial",
+      "smokes": [
+        "arch",
+        "document",
+        "durability",
+        "edit",
+        "lisp",
+        "mech",
+        "operator_edits",
+        "pid",
+        "render",
+        "settings",
+        "space",
+        "verify"
+      ]
+    },
+    "drawing_open": {
+      "live": "pass",
+      "smokes": [
+        "settings",
+        "space",
+        "understand"
+      ]
+    },
+    "drawing_plan": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "drawing_preflight": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "drawing_properties_get": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "drawing_properties_set": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "drawing_purge": {
+      "live": "pass",
+      "smokes": [
+        "durability"
+      ]
+    },
+    "drawing_redo": {
+      "live": "pass",
+      "smokes": [
+        "space"
+      ]
+    },
+    "drawing_refine": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "drawing_save": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "drawing_save_as": {
+      "live": "pass",
+      "smokes": [
+        "operator_edits",
+        "space",
+        "understand"
+      ]
+    },
+    "drawing_scale_check": {
+      "live": "pass",
+      "smokes": [
+        "document",
+        "mech",
+        "understand"
+      ]
+    },
+    "drawing_settings": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "drawing_template_list": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "drawing_template_save": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "drawing_topology_check": {
+      "live": "pass",
+      "smokes": [
+        "document",
+        "mech",
+        "understand"
+      ]
+    },
+    "drawing_understand": {
+      "live": "pass",
+      "smokes": [
+        "document",
+        "mech",
+        "understand"
+      ]
+    },
+    "drawing_undo": {
+      "live": "pass",
+      "smokes": [
+        "space"
+      ]
+    },
+    "drawing_verify_requirements": {
+      "live": "partial",
+      "smokes": [
+        "verify"
+      ]
+    },
+    "entity_array_polar": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_array_rectangular": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_batch_create": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_batch_modify": {
+      "live": "partial",
+      "smokes": [
+        "mech",
+        "settings",
+        "space",
+        "understand"
+      ]
+    },
+    "entity_chamfer": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_change_space": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_copy": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_create_arc": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "entity_create_block_ref": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_create_circle": {
+      "live": "pass",
+      "smokes": [
+        "durability",
+        "lisp",
+        "render",
+        "settings",
+        "space",
+        "verify"
+      ]
+    },
+    "entity_create_ellipse": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "entity_create_hatch": {
+      "live": "pass",
+      "smokes": [
+        "verify"
+      ]
+    },
+    "entity_create_line": {
+      "live": "pass",
+      "smokes": [
+        "document",
+        "lisp",
+        "mech",
+        "operator_edits",
+        "settings",
+        "space",
+        "verify"
+      ]
+    },
+    "entity_create_mtext": {
+      "live": "pass",
+      "smokes": [
+        "edit"
+      ]
+    },
+    "entity_create_point": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_create_polyline": {
+      "live": "pass",
+      "smokes": [
+        "edit",
+        "lisp",
+        "settings"
+      ]
+    },
+    "entity_create_rectangle": {
+      "live": "pass",
+      "smokes": [
+        "edit",
+        "lisp",
+        "settings"
+      ]
+    },
+    "entity_create_revcloud": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_create_spline": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_create_table": {
+      "live": "pass",
+      "smokes": [
+        "edit"
+      ]
+    },
+    "entity_create_text": {
+      "live": "pass",
+      "smokes": [
+        "edit"
+      ]
+    },
+    "entity_create_wipeout": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_delete": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_delete_many": {
+      "live": "partial",
+      "smokes": [
+        "document",
+        "durability",
+        "lisp",
+        "operator_edits"
+      ]
+    },
+    "entity_edit_geometry": {
+      "live": "pass",
+      "smokes": [
+        "edit"
+      ]
+    },
+    "entity_edit_text": {
+      "live": "pass",
+      "smokes": [
+        "edit"
+      ]
+    },
+    "entity_extend": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_fillet": {
+      "live": "pass",
+      "smokes": [
+        "space"
+      ]
+    },
+    "entity_get": {
+      "live": "pass",
+      "smokes": [
+        "settings",
+        "space",
+        "verify"
+      ]
+    },
+    "entity_get_xdata": {
+      "live": "pass",
+      "smokes": [
+        "edit",
+        "mech",
+        "pid"
+      ]
+    },
+    "entity_list": {
+      "live": "partial",
+      "smokes": [
+        "durability",
+        "edit"
+      ]
+    },
+    "entity_mirror": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_modify_where": {
+      "live": "pass",
+      "smokes": [
+        "operator_edits",
+        "settings"
+      ]
+    },
+    "entity_move": {
+      "live": "pass",
+      "smokes": [
+        "mech",
+        "understand"
+      ]
+    },
+    "entity_offset": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_rotate": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_scale": {
+      "live": "pass",
+      "smokes": [
+        "settings",
+        "space"
+      ]
+    },
+    "entity_select_smart": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_set_properties": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "entity_set_xdata": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "entity_trim": {
+      "live": "pass",
+      "smokes": [
+        "space"
+      ]
+    },
+    "gd_frame": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "gear_draw_helical_front_view": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "gear_draw_section_aa": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "gear_draw_spur_front_view": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "hatch_add_boundary": {
+      "live": "pass",
+      "smokes": [
+        "verify"
+      ]
+    },
+    "hatch_edit": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "hatch_material": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "hatch_set_gradient": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "image_attach": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "keyway_draw_keyed_bore": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "keyway_draw_section": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "layer_create": {
+      "live": "pass",
+      "smokes": [
+        "edit",
+        "settings"
+      ]
+    },
+    "layer_delete": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "layer_freeze": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "layer_hide": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "layer_isolate": {
+      "live": "partial",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "layer_list": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "layer_lock": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "layer_merge": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "layer_modify": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "layer_rename": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "layer_set_current": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "layer_show": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "layer_state_delete": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "layer_state_list": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "layer_state_restore": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "layer_state_save": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "layer_thaw": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "layer_unlock": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "layout_copy": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "layout_create": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "layout_delete": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "layout_list": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "layout_rename": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "layout_set_current": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "leader_create_mleader": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "linetype_list": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "linetype_load": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "mech_dimension_part": {
+      "live": "partial",
+      "smokes": [
+        "mech"
+      ]
+    },
+    "mech_hole_pattern": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "mech_part_draw": {
+      "live": "pass",
+      "smokes": [
+        "edit",
+        "mech"
+      ]
+    },
+    "mech_part_from_spec": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "mech_part_inspect": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "mech_part_revise": {
+      "live": "pass",
+      "smokes": [
+        "mech"
+      ]
+    },
+    "mech_view_add": {
+      "live": "partial",
+      "smokes": [
+        "mech"
+      ]
+    },
+    "mleaderstyle_create": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "mleaderstyle_list": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "nest_parts": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "page_setup_apply": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "page_setup_list": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "pid_equipment_list": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "pid_from_spec": {
+      "live": "pass",
+      "smokes": [
+        "pid"
+      ]
+    },
+    "pid_graph": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "pid_instrument_index": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "pid_line_draw": {
+      "live": "pass",
+      "smokes": [
+        "pid"
+      ]
+    },
+    "pid_line_list": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "pid_project": {
+      "live": "pass",
+      "smokes": [
+        "pid"
+      ]
+    },
+    "pid_symbol_insert": {
+      "live": "pass",
+      "smokes": [
+        "pid"
+      ]
+    },
+    "pid_symbol_list": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "pid_tag_parse": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "pipe_takeoff": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "plot_style_list": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "point_from_snap": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "point_intersection": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "point_tangent": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "revision_add": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "section_line": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "selection_filter": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "selection_get": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "selection_polygon": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "selection_window": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "sheet_frame": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "solid_boolean": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "solid_box": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "solid_cylinder": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "solid_extrude": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "solid_revolve": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "std_feature_draw": {
+      "live": "pass",
+      "smokes": [
+        "mech"
+      ]
+    },
+    "std_part_insert": {
+      "live": "pass",
+      "smokes": [
+        "mech"
+      ]
+    },
+    "std_part_list": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "surface_texture": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "system_about": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "system_capabilities": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "system_get_variable": {
+      "live": "pass",
+      "smokes": [
+        "document",
+        "lisp",
+        "operator_edits"
+      ]
+    },
+    "system_launch": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "system_preferences_get": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "system_preferences_set": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "system_prompt_message": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "system_run_command": {
+      "live": "pass",
+      "smokes": [
+        "space"
+      ]
+    },
+    "system_run_lisp": {
+      "live": "pass",
+      "smokes": [
+        "lisp"
+      ]
+    },
+    "system_set_variable": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "system_status": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "system_variable_describe": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "template_apply_layers": {
+      "live": "pass",
+      "smokes": [
+        "edit",
+        "settings"
+      ]
+    },
+    "template_list": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "text_find_replace": {
+      "live": "partial",
+      "smokes": [
+        "operator_edits"
+      ]
+    },
+    "text_set_background": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "textstyle_create": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "textstyle_list": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "textstyle_set_current": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "titleblock_apply": {
+      "live": "pass",
+      "smokes": [
+        "mech"
+      ]
+    },
+    "titleblock_apply_iso_a3": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "transaction_begin": {
+      "live": "pass",
+      "smokes": [
+        "durability"
+      ]
+    },
+    "transaction_commit": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "transaction_rollback": {
+      "live": "pass",
+      "smokes": [
+        "durability"
+      ]
+    },
+    "ucs_list": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "ucs_restore": {
+      "live": "pass",
+      "smokes": [
+        "settings",
+        "space"
+      ]
+    },
+    "ucs_set": {
+      "live": "pass",
+      "smokes": [
+        "settings",
+        "space"
+      ]
+    },
+    "user_pick_point": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "user_select": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "validation_check": {
+      "live": "pass",
+      "smokes": [
+        "durability",
+        "edit",
+        "settings"
+      ]
+    },
+    "view_named_list": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "view_named_restore": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "view_named_save": {
+      "live": "pass",
+      "smokes": [
+        "settings"
+      ]
+    },
+    "view_screenshot": {
+      "live": "pass",
+      "smokes": [
+        "render"
+      ]
+    },
+    "view_zoom_and_screenshot": {
+      "live": "partial",
+      "smokes": [
+        "render"
+      ]
+    },
+    "view_zoom_extents": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "view_zoom_window": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "viewport_create": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "viewport_delete": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "viewport_list": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "viewport_lock": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "viewport_set_scale": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "weld_symbol": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "xref_attach": {
+      "live": "pass",
+      "smokes": [
+        "mech"
+      ]
+    },
+    "xref_manage": {
+      "live": "pass",
+      "smokes": [
+        "mech"
+      ]
+    }
+  }
+}
