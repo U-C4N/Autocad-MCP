@@ -1157,6 +1157,16 @@ TOOL_ALIASES: dict[str, ToolAliases] = {
             "resim ekle",
         ),
     ),
+    "markup_ingest": ToolAliases(
+        acad=(),
+        synonyms=(
+            "red pen markup",
+            "redline from a scan",
+            "trace markup from a photo",
+            "import hand markups",
+            "back-annotate a printed sheet",
+        ),
+    ),
     "data_extract": ToolAliases(
         acad=("DATAEXTRACTION", "EATTEXT"),
         synonyms=(

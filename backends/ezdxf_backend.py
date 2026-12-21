@@ -318,6 +318,13 @@ def _refuse_dwg(operation: str, path: str) -> UnsupportedCapabilityError:
     )
 
 
+def _raster_markup_available() -> bool:
+    """numpy and Pillow importable now: ``markup_ingest``'s ``raster_markup`` (the pdf extra)."""
+    from engineering.markup import raster_available
+
+    return raster_available()
+
+
 def _odafc_available() -> bool:
     """Is the ODA File Converter on this machine right now?
 
@@ -2165,6 +2172,14 @@ class EzdxfBackend(EzdxfCheckpoints, EzdxfChangeSets, AutoCADBackend):
                     FeatureCapability(True, "openpyxl")
                     if find_spec("openpyxl") is not None
                     else FeatureCapability(False, reason="optional_dependency_missing:openpyxl")
+                ),
+                # markup_ingest reads a scan with numpy and Pillow (the pdf extra).
+                "raster_markup": (
+                    FeatureCapability(True, "numpy+pillow")
+                    if _raster_markup_available()
+                    else FeatureCapability(
+                        False, reason="optional_dependency_missing:numpy,pillow;install_pdf_extra"
+                    )
                 ),
             },
         )

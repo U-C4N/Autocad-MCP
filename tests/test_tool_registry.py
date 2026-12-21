@@ -643,6 +643,11 @@ async def test_tool_group_sizes_are_unchanged():
     records) is tagged `premium` and `modify`; it spans the arch and pid
     domains, so it carries no pack tag, stays in `core` and files under
     `premium` (12 -> 13): 259 tools.
+
+    `markup_ingest` (red ink on a scanned print traced back into the drawing)
+    is tagged `premium` and `create` beside `lift_to_model`, its sibling, so it
+    stays out of the `sheet` group the packs pin and files under `premium`
+    (13 -> 14): 260 tools.
     """
     sizes = {label: len(names) for label, names in (await server._tool_groups()).items()}
     assert sizes == {
@@ -664,7 +669,7 @@ async def test_tool_group_sizes_are_unchanged():
         "page_setup": 6,
         "pid": 10,  # + pid_project (1.8-21)
         "plant": 2,
-        "premium": 13,  # + lift_to_model
+        "premium": 14,  # + lift_to_model, markup_ingest
         "sheet": 11,
         "solids": 5,
         "styles": 10,
@@ -675,4 +680,4 @@ async def test_tool_group_sizes_are_unchanged():
         "validation": 1,
         "view": 4,
     }
-    assert sum(sizes.values()) == 259
+    assert sum(sizes.values()) == 260

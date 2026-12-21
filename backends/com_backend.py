@@ -324,6 +324,13 @@ class _JobGuard:
         return self.doc
 
 
+def _raster_markup_available() -> bool:
+    """numpy and Pillow importable now: ``markup_ingest``'s ``raster_markup`` (the pdf extra)."""
+    from engineering.markup import raster_available
+
+    return raster_available()
+
+
 def _job_clock_add(bucket: str, ms: float) -> None:
     """Add ``ms`` to the running job's ``bucket`` (1.8-14); a no-op outside a job."""
     clock = getattr(_JOB_STATE, "clock", None)
@@ -3534,6 +3541,14 @@ class ComBackend(ComCheckpoints, AutoCADBackend):
                     FeatureCapability(True, "openpyxl")
                     if find_spec("openpyxl") is not None
                     else FeatureCapability(False, reason="optional_dependency_missing:openpyxl")
+                ),
+                # markup_ingest reads a scan with numpy and Pillow (the pdf extra).
+                "raster_markup": (
+                    FeatureCapability(True, "numpy+pillow")
+                    if _raster_markup_available()
+                    else FeatureCapability(
+                        False, reason="optional_dependency_missing:numpy,pillow;install_pdf_extra"
+                    )
                 ),
             },
         )

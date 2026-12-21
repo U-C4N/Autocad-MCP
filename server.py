@@ -13568,6 +13568,51 @@ async def image_attach(
 
 
 @cad_tool(
+    summary="Trace red markup on a scanned sheet into polylines on a MARKUP layer.",
+    cost="mutate",
+)
+@mcp.tool(
+    annotations={"title": "Ingest Scanned Markup", "destructiveHint": False},
+    tags={"premium", "create"},
+)
+async def markup_ingest(
+    image_path: Annotated[str, Field(description="Scan or photo of the printed sheet.")],
+    frame: Annotated[
+        list[float], Field(description="The printed frame's drawing corners [x0, y0, x1, y1].")
+    ],
+    layer: Annotated[str, Field(description="Layer for the traced ink.")] = "MARKUP",
+    dry_run: Annotated[bool, Field(description="Report the trace only (default).")] = True,
+    scale: Annotated[
+        float, Field(description="Drawing units per sheet mm (plot scale denominator).")
+    ] = 1.0,
+    ctx: Context = None,
+) -> dict:
+    """Bring red ink from a scanned print back into the drawing. Both engines.
+
+    Finds the printed frame, fits it to `frame` and traces the red strokes into
+    polylines in drawing coordinates. `alignment_error_mm` is the RMS distance
+    of the frame's edge pixels from the fitted frame in sheet mm (over 1.0:
+    `alignment_ok` false - a bowed or creased sheet). The apply only adds the
+    polylines on `layer` (created red when missing), in one transaction.
+    Refused: no frame found (invalid_args), a path outside ALLOWED_PATHS, no
+    numpy or Pillow (capability `raster_markup`, the pdf extra).
+    """
+    from engineering.errors import InvalidArgsError
+    from engineering.markup import MarkupArgsError, require_raster
+    from engineering.markup import markup_ingest as _ingest
+
+    validated = validate_path(image_path)
+    require_raster()
+    await ctx.info(f"markup_ingest: {validated} dry_run={dry_run}")
+    try:
+        return await _ingest(
+            _backend(ctx), str(validated), frame, layer=layer, dry_run=dry_run, scale=scale
+        )
+    except MarkupArgsError as exc:
+        raise InvalidArgsError(f"invalid_args: {exc}") from exc
+
+
+@cad_tool(
     summary="Write the bill of materials to a CSV file, or to XLSX when openpyxl is present.",
     cost="safe",
 )
