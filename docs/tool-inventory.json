@@ -3,7 +3,7 @@
   "schema_version": 3,
   "package_version": "1.8.1",
   "totals": {
-    "tools": 258,
+    "tools": 260,
     "resources": 13,
     "prompts": 5,
     "groups": 28
@@ -27,7 +27,7 @@
     "page_setup": 6,
     "pid": 10,
     "plant": 2,
-    "premium": 12,
+    "premium": 14,
     "sheet": 11,
     "solids": 5,
     "styles": 10,
@@ -1581,7 +1581,7 @@
         "readOnlyHint": false
       },
       "evidence": {
-        "live": "pass",
+        "live": "partial",
         "smokes": [
           "settings",
           "verify"
@@ -1614,7 +1614,7 @@
         "readOnlyHint": false
       },
       "evidence": {
-        "live": "pass",
+        "live": "partial",
         "smokes": [
           "edit",
           "settings",
@@ -5132,6 +5132,32 @@
       }
     },
     {
+      "name": "lift_to_model",
+      "group": "premium",
+      "cost": "mutate",
+      "summary": "Lift foreign lines and blocks into wall and P&ID records; never moves geometry.",
+      "acad": [],
+      "synonyms": [
+        "convert lines to walls",
+        "turn plain lines into walls",
+        "recognise walls in a foreign plan",
+        "tag foreign p&id blocks",
+        "make a dumb drawing intelligent"
+      ],
+      "tags": [
+        "modify",
+        "premium"
+      ],
+      "annotations": {
+        "title": "Lift Foreign Geometry To Model",
+        "readOnlyHint": false
+      },
+      "evidence": {
+        "live": "unmeasured",
+        "smokes": []
+      }
+    },
+    {
       "name": "linetype_list",
       "group": "layers",
       "cost": "read",
@@ -5179,6 +5205,32 @@
       "annotations": {
         "title": "Load Linetype",
         "readOnlyHint": false
+      },
+      "evidence": {
+        "live": "unmeasured",
+        "smokes": []
+      }
+    },
+    {
+      "name": "markup_ingest",
+      "group": "premium",
+      "cost": "mutate",
+      "summary": "Trace red markup on a scanned sheet into polylines on a MARKUP layer.",
+      "acad": [],
+      "synonyms": [
+        "red pen markup",
+        "redline from a scan",
+        "trace markup from a photo",
+        "import hand markups",
+        "back-annotate a printed sheet"
+      ],
+      "tags": [
+        "create",
+        "premium"
+      ],
+      "annotations": {
+        "title": "Ingest Scanned Markup",
+        "destructiveHint": false
       },
       "evidence": {
         "live": "unmeasured",
@@ -6760,7 +6812,8 @@
         "server status",
         "is autocad connected",
         "backend status",
-        "health check"
+        "health check",
+        "doctor"
       ],
       "tags": [
         "system"

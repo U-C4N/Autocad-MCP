@@ -13,18 +13,62 @@ Live through COM on Windows, or headless through ezdxf anywhere — one typed co
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-1f6feb?logo=python&logoColor=white)](https://github.com/U-C4N/Autocad-MCP/blob/main/pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3fb950)](https://github.com/U-C4N/Autocad-MCP/blob/main/LICENSE)
 
-[Install](#install) · [What's new](#whats-new-in-18) · [Gallery](#what-it-draws) · [Tools](#what-you-get) · [Engines](#the-two-engines) · [Verification](#the-verification-workflow) · [Evidence](#evidence) · [Limits](#what-this-release-is-bad-at) · [Config](#configuration) · [Changelog](https://github.com/U-C4N/Autocad-MCP/blob/main/CHANGELOG.md)
+[Install](#install) · [Doctor](#diagnose-your-setup) · [Unreleased](#whats-new-since-181) · [What's new](#whats-new-in-18) · [Gallery](#what-it-draws) · [Tools](#what-you-get) · [Engines](#the-two-engines) · [Verification](#the-verification-workflow) · [Evidence](#evidence) · [Limits](#what-this-release-is-bad-at) · [Config](#configuration) · [Changelog](https://github.com/U-C4N/Autocad-MCP/blob/main/CHANGELOG.md)
 
 <img src="https://raw.githubusercontent.com/U-C4N/Autocad-MCP/main/docs/assets/hero.svg" alt="AutoCAD MCP Pro: one typed contract, two engines. The mark, the two engine chips (COM for live AutoCAD, ezdxf for headless DXF) and a drafting vignette: a spur gear with its section, centrelines and a dimension chain on a dark sheet" width="960">
 
 </div>
 
-> **v1.8 release snapshot:** 258 tools · 13 resources · 5 prompt templates · 7593 collected tests.
-> 258 is the **registered** count. Since 1.8.0 a default install lists six over `tools/list`
+> **v1.8 release snapshot:** 260 tools · 13 resources · 5 prompt templates · 7943 collected tests.
+> 260 is the **registered** count. Since 1.8.0 a default install lists six over `tools/list`
 > (`DISCOVERY_MODE=search`: `search_tools`, `describe_tool`, `call_tool` and the three
 > `DISCOVERY_PINNED` tools), and every tool the profile and packs allow stays callable by name;
-> `DISCOVERY_MODE=off` lists 253: the 252 a default profile enables (`ENABLE_3D` unset hides the five
+> `DISCOVERY_MODE=off` lists 256: the 255 a default profile enables (`ENABLE_3D` unset hides the five
 > solids) plus `describe_tool`. `system_about` is the runtime authority.
+
+## What's new since 1.8.1
+
+Unreleased: on the branch, not yet on PyPI. Two tools are added (`lift_to_model`, `markup_ingest`); the [changelog](https://github.com/U-C4N/Autocad-MCP/blob/main/CHANGELOG.md)'s *Unreleased* section has every line.
+
+| | Stage 1: tracker fixes, doctor and try |
+|---|---|
+| **Diagnose, then try** | `autocad-mcp doctor` and `autocad-mcp try flange` ([below](#diagnose-your-setup)) |
+| **LISP refuses what it cannot read** | Under `LISP_POLICY=read` (the default) everything outside the AutoLISP read tier is refused, not handed to the 1.7 denylist (#23). Live, an expression runs inside `vl-catch-all-apply` after a fresh sentinel, so a raised expression is `lisp_runtime_error` with AutoCAD's message and one that never ran `lisp_not_executed`; an earlier call's value is never returned |
+| **A dropped AutoCAD is named** | A crashed or restarted AutoCAD drops the cached proxy and answers `cad_connection_lost` (retryable; the next call reattaches) instead of a dead server until restart (#35). A call abandoned at `COM_CALL_TIMEOUT` makes the next calls refuse at once with `application_busy`, naming the stuck tool and its age, until it returns (#27) |
+| **Two servers, one AutoCAD** | Each live server registers itself per seat; `system_status.seat` says how many share it, and `CAD_SEAT=guard` refuses a document switch while another one is attached (`seat_shared`). A failed engineering bootstrap reports `status: "degraded"` and the items (#28) |
+| **Drafting fixes** | The crossing selection uses `Select(acSelectionSetCrossing, ...)` (#22); `tol_lower`'s sign is described once and the drawn texts are returned at the dimension's own precision (#24); the ISO 3098 lettering check grades the paper height on inch, foot, cm and metre drawings (#25); `accoreconsole` is found on any drive (#36) |
+
+### `for_each` in `cad_batch`
+
+A step may carry `for_each` (a literal list or a `$ref`) and `as` (default `item`): `$item` and `$item_index` resolve inside its args, and its `bind` receives the list of results. A literal list expands at plan time, so the step ceiling, the policy, the literal-handle pre-check and the preview see every step; a `$ref` expands at run time, and a non-list is an `invalid_args` step error the atomic default rolls back. Marking the centre of every circle on a layer is one call.
+
+### `next`: the call an error suggests
+
+The envelopes of `stale_revision` (the refused call again with `expected_revision` set, or as a dry run), `unknown_handle` and `not_found` (`entity_list`), `active_document_changed` (`document_list`), `cad_not_running` (`system_launch`), `application_busy` and `cad_connection_lost` (`system_status`) carry `next: [{tool, args_patch, why}]` in structured content; the text content is unchanged. A suggestion names only a `read` or `safe` tool, or the refused call with only its revision patched, and only a tool this client can call.
+
+### `trace=True`: the call that drew a finding
+
+`drawing_critique(trace=True)` adds `introduced_by: {operation_id, tool, seq, label, checkpoint_before}` to every issue that names handles: the newest journal row that added one of them, so the call that created the entity. An entity the journal never saw is `introduced_by: null` with `trace_reason: "not_in_journal"`, never a guess. The default result is unchanged.
+
+### Evidence badges and `EVIDENCE_FLOOR`
+
+`scripts/build_evidence.py` joins each tool's entry points (read from the code) with the newest live smoke matrix and writes `discovery/evidence.json`: each tool is `pass`, `partial`, `fail` or `unmeasured` on a live seat. `describe_tool` cards and `docs/tool-inventory.json` carry it. `EVIDENCE_FLOOR=live` hides and refuses, on the live engine, every tool a passing smoke does not cover; headlessly nothing is refused.
+
+### The mutation table
+
+`python -m benchmarks.mutations` builds a clean reference sheet (critique finds nothing), seeds one defect at a time on a fresh copy and records which focus caught it. The published [`mutation-catch.json`](https://github.com/U-C4N/Autocad-MCP/blob/main/benchmarks/results/published/mutation-catch.json) is 13 of 15 caught (86.7 %); the two misses are kept in the file: a 5 mm corner overshoot that `untrimmed_corner` does not see, and a circle copied onto itself that `duplicate_entities` does not see. `--check` fails when a fresh run differs.
+
+### The standards clause matrix
+
+[`docs/standards-clause-coverage.md`](https://github.com/U-C4N/Autocad-MCP/blob/main/docs/standards-clause-coverage.md), generated from `docs/standards/clauses.json` by `scripts/build_clause_coverage.py`, says for ISO 5457, ISO 7200, ISO 128, ISO 129, ISO 1101 and ISA-5.1 which topics a critique check reports (`auto`), which the generators only draw or refuse (`partial`) and which are the drafter's (`manual`), with the checks and tests behind each row. A test holds every check and test name to the code.
+
+### `lift_to_model`: foreign geometry into the model
+
+`lift_to_model(kind="walls")` pairs parallel LINEs whose overlap and spacing fit the thickness range into wall candidates and lists every rejected line in `omitted`; applied with a `material` the arch table knows, it moves each pair onto the wall layer and writes an `ACADMCP_ARCH` wall record, so `arch_rooms_detect` reads the room at confidence 1.0. `kind="pid_symbols"` marks INSERTs whose TAG parses as an ISA-5.1 tag, which `pid_graph` then reports as `heuristic`, 0.6, `lifted: true`. It never adds, deletes or moves an entity; `dry_run=True` is the default.
+
+### `markup_ingest`: a red pen on paper, back in the drawing
+
+`markup_ingest(image_path, frame)` finds the printed frame on a scan or photo, fits the homography to the frame's drawing corners, traces the red ink into polylines on `MARKUP` and reports `alignment_error_mm`. On a synthetic A3 scan rotated 2 degrees, scaled and noisy, the alignment error stays within 1.0 mm and every stroke's ends within 2.0 mm. No frame found is `invalid_args`; without numpy or Pillow it is refused with capability `raster_markup`. Nothing outside the layer changes.
 
 ## What's new in 1.8
 
@@ -105,7 +149,7 @@ Earlier releases, 1.7 and 1.6 included, are in the [changelog](https://github.co
 
 **A big MCP server is expensive to be connected to.** Listing the whole catalog (`DISCOVERY_MODE=off`, 253 tools) costs a client **59,138 tokens** of prompt payload before it has asked for anything. Since 1.8.0 a default install lists six tools instead - `search_tools`, `describe_tool`, `call_tool` and the three `DISCOVERY_PINNED` tools - for **1,026 tokens**, and every tool stays callable by name.
 
-**A drafter searches for `FILLET`, not `entity_fillet`.** Before the corpus, those command names appeared in no tool name or description. That was `df = 0` against a stock index: the tools were not ranked badly, they were *absent*. The fix was data: an authored corpus of **207 AutoCAD command names and 1,480 distinct synonym phrases** covering all 258 registered tools. A test refuses to let a tool exist without one.
+**A drafter searches for `FILLET`, not `entity_fillet`.** Before the corpus, those command names appeared in no tool name or description. That was `df = 0` against a stock index: the tools were not ranked badly, they were *absent*. The fix was data: an authored corpus of **207 AutoCAD command names and 1,491 distinct synonym phrases** covering all 260 registered tools. A test refuses to let a tool exist without one.
 
 | Advertised surface | Tools listed | Prompt payload | Wire (`tools/list`) | 1.7.0 prompt payload | 1.7.0 wire |
 |---|---:|---:|---:|---:|---:|
@@ -145,6 +189,20 @@ AUTOCAD_MCP_BACKEND=com   autocad-mcp    # live AutoCAD (needs the [com] extra)
 
 > [!NOTE]
 > The bare install **cannot draw pixels** — `ezdxf.addons.drawing` imports Pillow unconditionally, so every render path needs it. Add `[pdf]` for images on Linux or macOS.
+
+### Diagnose your setup
+
+```bash
+autocad-mcp doctor                 # one row per check: ok / warn / fail / skip, each with a fix line
+autocad-mcp doctor --json          # the same report as JSON
+autocad-mcp doctor --redact        # home folder -> ~, user name -> <user>: safe to paste into an issue
+autocad-mcp doctor --live          # also attaches to a running AutoCAD, read-only
+autocad-mcp try flange             # draws a demo flange headlessly and delivers it, no AutoCAD needed
+```
+
+`autocad-mcp doctor` (also `autocad-mcp-pro doctor`) checks without starting the server: Python, the package and its extras, the AutoCAD installs the registry names (any drive), a running AutoCAD, `accoreconsole`, the ODA File Converter, the state folder (a journal over 500 MB warns), whether another server shares the seat, every known environment variable parsed by its own parser, the MCP client configs that launch this server (Claude Desktop, Claude Code, Cursor, Codex, OpenCode: duplicates and missing commands; an `env` block is shown by its keys only) and uv. It writes nothing and exits 1 when a check fails. Inside a session the same report is `system_status(detail="doctor")`.
+
+`autocad-mcp try flange [--out DIR] [--no-open] [--json]` runs the `dimensioned_part_delivery` recipe in-process on the headless engine and writes `drawing.dxf`, `manifest.json` and `acceptance.json` (plus `drawing.pdf` and `preview.png` with the `[pdf]` extra) into `DIR`, a new temporary folder by default; every demo requirement passes, the four bolt holes among them. A missing extra drops its formats and says which.
 
 ### As a Claude Code plugin
 
@@ -197,7 +255,7 @@ It works with Claude Desktop, Cursor, or any stdio MCP host. For HTTP, run `auto
 | Understanding & takeoffs | `drawing_understand` reads a drawing somebody else made in one call: declared vs inferred units, robust extents and the outlier behind them, plan copies, each layer's discipline and service in five languages, tags, rooms. `drawing_scale_check` says whether a P&ID is to scale against its layout. `pipe_takeoff` / `cable_takeoff` take the topology from the P&ID and the lengths from the layout (rectilinear MST, statuses A/B/C, power never invented) into a Turkish / English / Russian workbook. `drawing_diff` compares revisions; `drawing_topology_check` finds dangling ends, near misses and crossings |
 | P&ID | catalogue blocks with ports and tags (ISO 10628-2 / ISA-5.1), port-to-port lines with ISA-5.1 classes and line numbers, `pid_graph` reads any P&ID back with confidence, instrument index / line list / equipment list, `pid_from_spec` one-call sheets. An `avoid` line (`pid_line_draw(route="avoid", clearance=, keep_out=)`, `pid_from_spec`'s `sheet.routing: "avoid"`) goes round the vessels between its ports, and `obstacle_hits` / the `pid_line_through_symbol` focus say when a line does not. `pid_project` checks a project of several sheet files without modifying any: off-page links matched across files, cross-sheet duplicate tags, line-number continuity, and the three lists merged with a `sheet` column (last result: `autocad://pid/project/last`) |
 | Styles & standards | ISO-25 / ANSI dimension styles, ISOCP / ROMANS text styles, ISO / ANSI leader styles from authored presets; `drawing_apply_standard("iso")` sets all of it plus units and the `mech` layers in one call; `changed` reports only what moved |
-| Discovery | the default since 1.8.0 (`DISCOVERY_MODE=search`): a client lists `search_tools`, `describe_tool`, `call_tool` and the `DISCOVERY_PINNED` tools (`cad_batch`, `drawing_info`, `entity_list`), and can still call every tool by name. `search_tools` is ranked over an AutoCAD command and synonym corpus — `FILLET`, `BPOLY`, `QSELECT`, `WBLOCK`, `OVERKILL`, `CHSPACE` each rank **#1** among the 252 tools a default install searches (the v9 `tool_discovery` task); `describe_tool` returns one hit's full input schema, risk, pack and its docstring's own examples, or up to 25 with `names=[...]`. The server instructions name only the tools the client can see and teach batching first |
+| Discovery | the default since 1.8.0 (`DISCOVERY_MODE=search`): a client lists `search_tools`, `describe_tool`, `call_tool` and the `DISCOVERY_PINNED` tools (`cad_batch`, `drawing_info`, `entity_list`), and can still call every tool by name. `search_tools` is ranked over an AutoCAD command and synonym corpus — `FILLET`, `BPOLY`, `QSELECT`, `WBLOCK`, `OVERKILL`, `CHSPACE` each rank **#1** among the tools a default install searches (the v9 `tool_discovery` task); `describe_tool` returns one hit's full input schema, risk, pack and its docstring's own examples, or up to 25 with `names=[...]`. The server instructions name only the tools the client can see and teach batching first |
 | Batching | `cad_batch` runs a step list in one round trip and, since 1.8.0, is all or nothing by default (`on_error="auto"`: a batch that writes is rolled back on a failure; `on_error="stop"` keeps the steps before it). A literal handle that names no entity refuses the whole batch before anything runs (`unknown_handle`); the result carries `changes` {added, deleted, counts} and `label=` names it in the history. `entity_delete_many` deletes all of its handles or none. `fields=` projects 11 result-heavy tools |
 | Paper space | tab lifecycle, viewports, `entity_change_space` (CHSPACE), `drawing_export_pdf(layout=…)` |
 | Page setup & templates | ISO 216 / ANSI Y14.1 sheets, ctb catalog, `page_setup_apply` on both engines (`paper` also takes a canonical media name exactly as AutoCAD spells it, e.g. `ISO_full_bleed_A3_(420.00_x_297.00_MM)`, or a catalogue paper with `bleed="full_bleed"` / `"expand"`; the name's numbers fix the sheet size and orientation, a contradicting `orientation` is refused, and on a live seat a media the device does not list in `GetCanonicalMediaNames()` is refused with its three closest names, #18), and `batch_plot` with every sheet size read back from its PDF's `/MediaBox`. Five bundled templates, built by the server's own tools and pinned reproducible: `drawing_new(template="iso_a3_mech")`, `iso_a1_arch`, `iso_a3_pid`, `ansi_b_mech`, `ansi_d_arch`. Save any drawing as a template (`.dwt` on live AutoCAD; `dwt_write` refused headlessly) |
@@ -212,12 +270,12 @@ It works with Claude Desktop, Cursor, or any stdio MCP host. For HTTP, run `auto
 | Verification | `drawing_verify_requirements` binds typed source requirements to the real features (handle, feature tag, geometry or DIMENSION) and measures them on the drawing or on a saved file: distance, radius, diameter, angle, concentric, parallel, perpendicular, tangent, counts and absence, each **pass / fail / unknown / unsupported / ambiguous** with its evidence, as JSON or Markdown. The set can be stored in the drawing itself |
 | Delivery | `drawing_deliver`: DXF/PDF/PNG + SHA-256 manifest, reopen parity against a second export over every space and block definition (its `scope` says what that can and cannot see), and with `requirements=` every requirement measured again on the reopened file; the open document is never re-pointed at the export |
 | Safe edits | documents carry an id and a content revision; `cad_batch` / `drawing_refine` / `text_find_replace` / `pid_from_spec` preview exactly and apply only against an unchanged revision; a client operation id replays a retried call instead of repeating it, also after a restart (the journal is durable, in `ACADMCP_STATE_DIR`) |
-| Errors | every failure on every route is one typed envelope: `{ok: false, kind, category, retryable, hint, tool, backend, operation_id, message}` beside the unchanged sentence. `retryable` is true only when nothing was written; a refused raw command lists the typed tools that do the same job (`alternatives`) |
+| Errors | every failure on every route is one typed envelope: `{ok: false, kind, category, retryable, hint, tool, backend, operation_id, message}` beside the unchanged sentence. `retryable` is true only when nothing was written; a refused raw command lists the typed tools that do the same job (`alternatives`). A live AutoCAD that crashed or restarted is `cad_connection_lost` (the next call reattaches), a LISP expression that raised is `lisp_runtime_error` with AutoCAD's message and one that never ran `lisp_not_executed`, and a document switch on a seat another server shares is `seat_shared` under `CAD_SEAT=guard`. The envelopes of the common refusals carry `next`: the cheap call that resolves them |
 | Security | `READ_ONLY`, `TOOL_ALLOWLIST` / `TOOL_DENYLIST` and `MAX_TOOL_COST` narrow what a client may reach: a refused tool is not advertised, and a call to it - direct, through `call_tool`, or as a `cad_batch` step - is refused `policy_refused` before anything runs (`system_status.policy` says what is in force). Every writer accepts only its own extensions and none writes a file AutoCAD or Windows loads (`acad*.lsp`, `.fas`, `.scr`, `.dll`, `acad.pgp`, ...), even inside `ALLOWED_PATHS`. Over HTTP, an unknown Origin is 403, a foreign Host 421, a body over 8 MiB 413, tokens are compared in constant time, and `MCP_AUTH_TOKEN_READONLY` issues a read-only token. `system_run_lisp` runs the AutoLISP read tier (`vla-get-*`, `entget`, `mapcar` over a `lambda`, ...) under `LISP_POLICY=read`, and refuses the rest with `symbol`, `line`, `column` and the typed `alternatives` |
 | Session metrics | `system_status(metrics=True)` reports this connection's calls, `by_tool`, `result_bytes`, `errors_by_kind` and p50 / p95 ms, and on a live seat each COM job's queue / guard / work / refresh / counter ms; off by default. `system_status.operations` is a short summary (`{count, last, unknown_commit}`); `drawing_history` lists the calls |
 | Live speed | the live engine refreshes the display once per COM job (`Update()` of the entity for a single create, one Regen otherwise; `COM_REFRESH_MODE=regen` for a seat where `Update()` does not paint), `entity_batch_create` / `entity_delete_many` run as one STA job sliced inside `COM_CALL_TIMEOUT`, and the corner operations read only the target block's new entities. `benchmarks/perf_com.py` measures it against v1.7.0 on a live seat: on AutoCAD 2026 three of its four targets are missed (see *What this release is bad at*) |
 
-<sub>258 tools in 28 groups. <code>TOOL_PACKS=core</code> hides these from a client that needs none of them: the ten <code>pid_*</code> tools, the 22 environment tools, the 16 mechanical tools, the 12 architectural tools and the two plant takeoffs. <code>TOOL_PACKS=core,mech</code> keeps the mechanical ones, <code>TOOL_PACKS=core,arch</code> the architectural ones, and <code>TOOL_PACKS=core,plant</code> the takeoffs. There are also 13 resources that cost nothing in the tool budget (<code>autocad://drawing/info</code>, <code>layers</code>, <code>blocks</code>, <code>entities/stats</code>, <code>entities/{layer_name}</code>, <code>system/status</code>, <code>pid/symbols</code>, <code>pid/project/last</code>, <code>standards/isa51</code>, <code>standards/coverage</code>, <code>critique/focuses</code>, and the task recipes <code>recipes/index</code> and <code>recipes/{recipe_id}</code> - seven recipes, among them <code>layer_cleanup</code> and <code>dimension_part</code>, each one <code>cad_batch</code>) and 5 prompt templates.</sub>
+<sub>260 tools in 28 groups. <code>TOOL_PACKS=core</code> hides these from a client that needs none of them: the ten <code>pid_*</code> tools, the 22 environment tools, the 16 mechanical tools, the 12 architectural tools and the two plant takeoffs. <code>TOOL_PACKS=core,mech</code> keeps the mechanical ones, <code>TOOL_PACKS=core,arch</code> the architectural ones, and <code>TOOL_PACKS=core,plant</code> the takeoffs. There are also 13 resources that cost nothing in the tool budget (<code>autocad://drawing/info</code>, <code>layers</code>, <code>blocks</code>, <code>entities/stats</code>, <code>entities/{layer_name}</code>, <code>system/status</code>, <code>pid/symbols</code>, <code>pid/project/last</code>, <code>standards/isa51</code>, <code>standards/coverage</code>, <code>critique/focuses</code>, and the task recipes <code>recipes/index</code> and <code>recipes/{recipe_id}</code> - seven recipes, among them <code>layer_cleanup</code> and <code>dimension_part</code>, each one <code>cad_batch</code>) and 5 prompt templates.</sub>
 
 **Three rules worth knowing.**
 
@@ -359,7 +417,7 @@ The readers were tuned on the synthetic plant pair and on one real P&ID / layout
 
 **No REGION or 2D booleans headlessly.** `add_region()` produces a REGION with **zero ACIS bytes**, and the `greiner_hormann` substitute loses **28.2%** of the area on a square with one semicircular edge.
 
-**`system_run_command` / `system_run_lisp` are a guardrail, not a security boundary.** The rejection message says so in those words. A 36-verb denylist refuses the obvious cases (`policy_refused`, with the typed tools for the refused verbs in `alternatives`), but AutoCAD accepts hundreds of commands, and `DANGEROUS_COMMANDS_ENABLED=true` switches the list off entirely. LISP is narrower: under `LISP_POLICY=read` (the default) a real reader runs only the AutoLISP read tier and sends everything else to the same denylist, which also re-scans every read-tier verdict; there is no write tier before 1.9.0 (`LISP_POLICY=denylist` is the 1.7 behaviour, `off` checks nothing). To take the escape hatches away altogether, `TOOL_DENYLIST=system_run_command,system_run_lisp`.
+**`system_run_command` / `system_run_lisp` are a guardrail, not a security boundary.** The rejection message says so in those words. A 36-verb denylist refuses the obvious cases (`policy_refused`, with the typed tools for the refused verbs in `alternatives`), but AutoCAD accepts hundreds of commands, and `DANGEROUS_COMMANDS_ENABLED=true` switches the list off entirely. LISP is narrower: under `LISP_POLICY=read` (the default) a real reader runs only the AutoLISP read tier and refuses everything else (reason `outside_read_tier`: `open`, `write-line`, `vl-registry-write`, `setenv`, an unknown function, a `princ` with a file argument, ...), and the 1.7 denylist re-scans every read-tier verdict; up to 1.8.1 a form outside the tier fell through to the denylist and ran unless that list named it (#23). There is no write tier before 1.9.0 (`LISP_POLICY=denylist` is the 1.7 behaviour, `off` checks nothing). To take the escape hatches away altogether, `TOOL_DENYLIST=system_run_command,system_run_lisp`.
 
 **Path validation is per-tool, and unscoped until you scope it.** With `ALLOWED_PATHS` empty (the default), the only positive bound is a ten-entry system-directory denylist that does not include `C:/Users`, `/home`, `/root` or `/var`. **Set `ALLOWED_PATHS`.**
 
@@ -405,13 +463,14 @@ A `.dwt` template is the same case (`dwt_write`): a `.dwt` is a DWG container, s
 Nothing loads a `.env` file — export these, or set them in your MCP client's `env` block.
 
 <details>
-<summary><b>All 46 environment variables</b></summary>
+<summary><b>All 50 environment variables</b></summary>
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `AUTOCAD_MCP_BACKEND` | `auto` | `auto`, `com`, or `ezdxf` |
 | `CAD_PROGID` | `AutoCAD.Application` | COM ProgID the live backend attaches to |
 | `CAD_LAUNCH` | `auto` | Whether the live engine may start the CAD application when none is running: `auto` attaches, else starts it (and quits an instance it started that never accepts `Visible`); `never` attaches only, and the first call and `system_launch` answer `cad_not_running` instead. An unknown value stops the server at startup |
+| `CAD_SEAT` | `warn` | What a live server does when another server is attached to the same AutoCAD (the seat registry under `ACADMCP_STATE_DIR/seats/`): `warn` runs `drawing_new` / `drawing_open` / `document_activate` / `document_close` and adds `seat` and a warning to their result; `guard` refuses them with `seat_shared`. An unknown value stops the server at startup |
 | `TOOL_PROFILE` | `full` | `lean` (67 curated tools, 57 with `TOOL_PACKS=core`) or `full` |
 | `TOOL_PACKS` | `all` | Vertical packs to advertise: `core,pid,settings,mech,arch,plant` (`core` always on) |
 | `DISCOVERY_MODE` | `search` | `search` (the default since 1.8.0) lists `search_tools` + `call_tool` + `describe_tool` and the `DISCOVERY_PINNED` tools, and every tool stays callable by name; `off` advertises the full catalog (the 1.7 default). An unknown value falls back to `off` with a warning |
@@ -431,7 +490,7 @@ Nothing loads a `.env` file — export these, or set them in your MCP client's `
 | `COMMAND_DEADLINE_S` | `8` | How long a command sent to AutoCAD's command line (`system_run_command`, live undo / redo, corner operations, the transaction mark) may stay active; past it AutoCAD's `LASTPROMPT` is read, ESC is sent three times and the call fails `command_incomplete` |
 | `COM_REFRESH_UPDATE_MAX` | `1` | A live job that asked for at most this many display refreshes, each naming its entity, calls `Update()` on the last one; a larger job does one `Regen`. `0` makes every job Regen |
 | `COM_REFRESH_MODE` | `auto` | `regen` forces one `Regen` per live job (for a graphics setup where `Update()` does not paint). An unknown value falls back to `auto` with a warning |
-| `ACCORECONSOLE_PATH` | *(unset)* | The `accoreconsole.exe` the headless `drawing_open` converts a `.dwg` with, after the ODA File Converter. Unset uses AutoCAD 2026's installed console when it exists; `off` disables the route |
+| `ACCORECONSOLE_PATH` | *(unset)* | The `accoreconsole.exe` the headless `drawing_open` converts a `.dwg` with, after the ODA File Converter. Unset uses the newest installed AutoCAD whose folder holds `accoreconsole.exe`, on any drive (read from the registry); `off` disables the route |
 | `ACCORECONSOLE_TIMEOUT_S` | `60` | One DWG -> DXF conversion's deadline (kept inside `EZDXF_CALL_TIMEOUT`); an overrun kills the console's process tree. Must be a number above 0 |
 | `EZDXF_CALL_TIMEOUT` | `120` | Per-call headless timeout (s). A read that overruns is never quarantined: until it ends, other calls on its document are refused by name (`kind: "busy"`) while `drawing_open` / `drawing_new` / `drawing_close` / `document_activate` / `document_close` and `document_list` go through without waiting for it — no restart is needed. They do not wait on its lock, but a read that computes holds Python's GIL, so the server answers slowly until it ends: an 8 s CPU-bound read at `1` s gave its own error at 5.1–5.5 s, a busy refusal in 1.2–1.8 s and `drawing_new` in 0.6–1.3 s (a read that waits on I/O answers in milliseconds). `0` disables the timeout: nothing is quarantined or detached, so a call that never ends keeps the document — every later call, the exits included, queues behind it, and only its end or a restart frees it |
 | `SHUTDOWN_GRACE` | `5` | Seconds shutdown waits for a worker still inside a call before exiting without it; `0` does not wait |
@@ -449,8 +508,9 @@ Nothing loads a `.env` file — export these, or set them in your MCP client's `
 | `TOOL_ALLOWLIST` | *(empty)* | Comma-separated tool names or globs (`entity_*`); only these are advertised and callable. An entry naming no tool is warned about at startup (`system_about.policy.unmatched`) |
 | `TOOL_DENYLIST` | *(empty)* | Comma-separated tool names or globs that are neither advertised nor callable |
 | `MAX_TOOL_COST` | `escape` | The highest tool cost a call may carry: `read`, `safe`, `mutate`, `destructive` or `escape`. A file write is `mutate` whatever its tool is labelled |
+| `EVIDENCE_FLOOR` | `off` | `live` hides and refuses (`policy_refused`, `reason` = its evidence state), on the live engine only, every tool whose live evidence in `discovery/evidence.json` is not `pass`; the discovery proxies, `system_status`, `system_about` and `system_capabilities` stay. An unknown value stops the server at startup |
 | `DANGEROUS_COMMANDS_ENABLED` | `false` | Allow blocked commands/LISP; reported as unsafe mode |
-| `LISP_POLICY` | `read` | How `system_run_lisp` checks an expression (live only): `read` runs the AutoLISP read tier and sends the rest to the 1.7 denylist, `denylist` is the 1.7 behaviour, `off` checks nothing. An unknown value falls back to `read` with a warning |
+| `LISP_POLICY` | `read` | How `system_run_lisp` checks an expression (live only): `read` runs the AutoLISP read tier and everything outside it is refused (`outside_read_tier`), `denylist` is the 1.7 behaviour (a form runs unless the 1.7 denylist names it), `off` checks nothing. An unknown value falls back to `read` with a warning |
 | `ALLOW_REMOTE_HTTP` | `false` | Permit a non-loopback HTTP bind (which also needs a token and `ALLOWED_PATHS`) |
 | `MCP_AUTH_TOKEN` | *(empty)* | Bearer token required for remote HTTP; scopes `mcp:read` and `mcp:write` |
 | `MCP_AUTH_TOKEN_READONLY` | *(empty)* | A second bearer token with only `mcp:read`: its requests run under the `read` ceiling and see only read tools. Alone it also enables auth |

@@ -19,14 +19,16 @@ Each row names the references to read before the first call.
 | A dimensioned sketch, PDF or image of a part | [dimensioned-reconstruction](references/dimensioned-reconstruction.md), [requirement-binding](references/requirement-binding.md) | `drawing_preflight`, `mech_part_draw`, `drawing_verify_requirements` |
 | A drawing to change (ours or the operator's) | [mechanical-editing](references/mechanical-editing.md), [recovery-and-transactions](references/recovery-and-transactions.md) | `cad_batch(dry_run=True)`, `mech_part_revise`, `drawing_history` |
 | A P&ID to draw or read | [pid-projects](references/pid-projects.md) | `pid_from_spec`, `pid_graph`, `pid_project` |
-| Somebody else's DWG/DXF | [foreign-drawing](references/foreign-drawing.md) | `drawing_understand`, `drawing_topology_check`, `drawing_diff` |
+| Somebody else's DWG/DXF | [foreign-drawing](references/foreign-drawing.md) | `drawing_understand`, `drawing_topology_check`, `lift_to_model` |
 | A floor plan | [architecture](references/architecture.md) | `arch_plan_from_spec`, `arch_rooms_detect`, `arch_schedule` |
 | Quantities (pipe, cable) | [takeoff-evidence](references/takeoff-evidence.md) | `drawing_scale_check`, `pipe_takeoff`, `cable_takeoff` |
 | Missing, illegible or conflicting input | [uncertainty-and-questions](references/uncertainty-and-questions.md) | `drawing_preflight` (questions, conflicts) |
+| Red pen on a printed sheet (scan, photo) | - | `markup_ingest(dry_run=True)` |
 | Files to hand over | [delivery-and-roundtrip](references/delivery-and-roundtrip.md) | `drawing_deliver(requirements=...)` |
 | Live AutoCAD vs headless, a refusal | [backend-capabilities](references/backend-capabilities.md) | `system_capabilities`, `system_status` |
 
-Step-by-step recipes: the `autocad://recipes/index` resource.
+Recipes: `autocad://recipes/index`. Live connection failing? Run
+`autocad-mcp doctor` in a shell.
 
 ## 2. Workflow states
 
@@ -47,13 +49,12 @@ Advance only on the state's evidence; report the state reached, never a later on
 
 ## 3. Forbidden shortcuts
 
-1. **"Delivered" is not "measured".** Parity, the finalize score, a validator
-   pass or a screenshot say nothing about whether Ø40 is Ø40; only an accepted
-   `drawing_verify_requirements` report (or finalize/deliver's
-   `geometry_acceptance`) does.
+1. **"Delivered" is not "measured".** Parity, a score, a validator pass or a
+   screenshot say nothing about Ø40 being Ø40; only an accepted
+   `drawing_verify_requirements` report (or `geometry_acceptance`) does.
 2. **Never measure what you typed.** Read the points back (`entity_get`,
-   `point_from_snap`) or bind the requirement to the feature; do not pass your
-   planned coordinates to `analysis_measure_distance` and call it a check.
+   `point_from_snap`) or bind the requirement to the feature; never measure your
+   planned coordinates.
 3. **Never measure a label or a stored model.** Dimension text, `text_override=`,
    `DIMLFAC` and the `ACADMCP_MECH` part model (`mech_part_inspect`) are
    intent; the geometry decides. A dimension whose text disagrees is a defect
@@ -75,11 +76,12 @@ Advance only on the state's evidence; report the state reached, never a later on
 
 ## 4. Call budget
 
-More than 3 consecutive calls to the same tool = a missed batch tool.
+More than 3 consecutive calls to the same tool = a missed batch tool. An
+error's `next` names its fix call.
 
 | Task | One call |
 |---|---|
-| Many entities | `entity_batch_create`, or `cad_batch` with `$refs` |
+| Many entities | `entity_batch_create`, or `cad_batch` with `$refs` / `for_each` |
 | Layer clean-up | `cad_batch`: `layer_merge` + `entity_modify_where` |
 | Dimension a part | `dimension_auto(selector=...)` |
 | Part, P&ID, plan | `mech_part_from_spec`, `pid_from_spec`, `arch_plan_from_spec` |
@@ -90,16 +92,16 @@ More than 3 consecutive calls to the same tool = a missed batch tool.
 ## 5. Reporting
 
 End with a table of requirement / target / measured / delta / status, the
-handles, which file it was measured on, and every open, unknown or assumed
+handles, the file measured, and every open, unknown or assumed
 item. Say "draft" when anything is open.
 
 ## Examples
 
-- [dimensioned-flange](examples/dimensioned-flange.md) - flange from a dimensioned sketch to an accepted report.
+- [dimensioned-flange](examples/dimensioned-flange.md) - sketch to accepted report.
 - [ambiguous-hole-binding](examples/ambiguous-hole-binding.md) - two equal holes, one requirement.
 - [schematic-pid](examples/schematic-pid.md) - a P&ID is not a length source.
-- [stale-revision](examples/stale-revision.md) - an edit refused because the drawing moved.
-- [accepted-delivery-report](examples/accepted-delivery-report.md) - reading a delivery and its manifest.
+- [stale-revision](examples/stale-revision.md) - the drawing moved under an edit.
+- [accepted-delivery-report](examples/accepted-delivery-report.md) - a delivery and its manifest.
 
 ## Not yet (after 1.8.0)
 

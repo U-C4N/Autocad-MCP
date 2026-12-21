@@ -352,9 +352,10 @@ class Settings:
         self.max_tool_cost: str = parse_cost(os.environ.get("MAX_TOOL_COST"))
 
         # 1.8-18 (security_lisp.py): how system_run_lisp checks an expression.
-        # "read" (default) runs what passes the AutoLISP read tier and sends the
-        # rest to the 1.7 denylist unchanged; "denylist" is 1.7's behaviour;
-        # "off" checks nothing. An unknown value falls back to "read".
+        # "read" (default) runs what passes the AutoLISP read tier and refuses
+        # everything else (#23, reason "outside_read_tier"); "denylist" is
+        # 1.7's behaviour; "off" checks nothing. An unknown value falls back to
+        # "read".
         self.lisp_policy: str = parse_lisp_policy(os.environ.get("LISP_POLICY"))
 
         # 1.8-17 (http_guard.py): the HTTP transport's request guard. A request

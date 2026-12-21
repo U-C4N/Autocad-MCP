@@ -535,8 +535,8 @@ def sanitize_lisp(expression: str) -> str:
 
     1.8-18: under ``LISP_POLICY`` (``config.settings.lisp_policy``) -
     ``read`` (default) runs what passes the read tier of ``security_lisp`` and
-    sends everything else to the 1.7 denylist unchanged; ``denylist`` is 1.7's
-    behaviour; ``off`` checks nothing. A refusal is
+    refuses everything else (#23, reason ``outside_read_tier``); ``denylist`` is
+    1.7's behaviour; ``off`` checks nothing. A refusal is
     ``security_lisp.LispPolicyRefusedError`` (a ``CommandRefusedError``) with
     the symbol, line and column.
     """

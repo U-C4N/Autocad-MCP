@@ -1652,6 +1652,7 @@ TOOL_ALIASES: dict[str, ToolAliases] = {
             "is autocad connected",
             "backend status",
             "health check",
+            "doctor",
         ),
     ),
     "system_variable_describe": ToolAliases(

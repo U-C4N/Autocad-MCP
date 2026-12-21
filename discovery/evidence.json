@@ -252,14 +252,14 @@
       ]
     },
     "dimension_diameter": {
-      "live": "pass",
+      "live": "partial",
       "smokes": [
         "settings",
         "verify"
       ]
     },
     "dimension_linear": {
-      "live": "pass",
+      "live": "partial",
       "smokes": [
         "edit",
         "settings",
@@ -920,11 +920,19 @@
       "live": "unmeasured",
       "smokes": []
     },
+    "lift_to_model": {
+      "live": "unmeasured",
+      "smokes": []
+    },
     "linetype_list": {
       "live": "unmeasured",
       "smokes": []
     },
     "linetype_load": {
+      "live": "unmeasured",
+      "smokes": []
+    },
+    "markup_ingest": {
       "live": "unmeasured",
       "smokes": []
     },

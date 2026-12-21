@@ -8280,9 +8280,10 @@ async def system_run_lisp(
     AutoCAD's only COM thread), load/autoload/arxload, startapp, dos_*,
     vl-file-*, read, a non-literal eval/apply, vlax-create-object,
     vla-SendCommand, vlr-*, defun, c:*, and unreadable or unbalanced text.
-    Anything else (command, entmod, setvar, vla-put-* ...) goes to the 1.7
-    symbol denylist unchanged; LISP_POLICY=denylist is 1.7's behaviour. A
-    guardrail, NOT a security boundary. Prefer the typed tools.
+    Anything else (command, entmod, setvar, vla-put-*, open, an unknown
+    function ...) is refused, reason `outside_read_tier`; LISP_POLICY=denylist
+    is 1.7's behaviour. A guardrail, NOT a security boundary. Prefer the
+    typed tools.
 
     A refused expression is error kind `policy_refused` with policy
     `lisp_allowlist` (`lisp_denylist` under LISP_POLICY=denylist), `symbol`,
@@ -13013,7 +13014,7 @@ async def hatch_material(
 
 
 # ---------------------------------------------------------------------------
-# ── SECTION 24: Sheet & Delivery (11 tools) ─────────────────────────────────
+# ── SECTION 24: Sheet & Delivery (12 tools) ─────────────────────────────────
 # ---------------------------------------------------------------------------
 
 

@@ -7,6 +7,114 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Two rounds on one branch. Stage 1 fixes eight tracker issues and adds
+`autocad-mcp doctor` and `autocad-mcp try`; stage 2 ships nine ideas. Two tools
+are added (`lift_to_model`, `markup_ingest`: 258 -> 260); the resources (13)
+and prompt templates (5) are unchanged.
+
+### Added
+
+- **`autocad-mcp doctor`** (also `autocad-mcp-pro doctor`; `doctor.py`,
+  dispatched by the new console entry point `cli.py`): one row per check -
+  Python, package and extras, AutoCAD installs, a running AutoCAD,
+  `accoreconsole`, the ODA converter, the state folder (a journal over 500 MB
+  warns), seat sharing, every known environment variable parsed by its own
+  parser, the MCP client configs that launch this server (Claude Desktop,
+  Claude Code, Cursor, Codex, OpenCode) and uv - each `ok` / `warn` / `fail` /
+  `skip` with a fix line. `--json`, `--redact` (home folder and user name
+  hidden), `--live` (attaches read-only); exit 1 on any `fail`. It writes
+  nothing, never prints a client config's `env` values, and the same report is
+  `system_status(detail="doctor")`. With no subcommand both scripts start the
+  server exactly as before.
+- **`autocad-mcp try flange [--out DIR] [--no-open] [--json]`**: a demo flange
+  drawn in-process on the headless engine through the
+  `dimensioned_part_delivery` recipe, delivered as `drawing.dxf`,
+  `manifest.json`, `acceptance.json` (plus `drawing.pdf` and `preview.png` with
+  matplotlib); every demo requirement passes, the four bolt holes among them.
+- **`CAD_SEAT`** (`warn` default, `guard`) and the seat registry under
+  `ACADMCP_STATE_DIR/seats/`: `system_status.seat` says how many live servers
+  share one AutoCAD; under `guard` a document switch is refused `seat_shared`.
+- Error kinds `cad_connection_lost`, `lisp_runtime_error`, `lisp_not_executed`
+  and `seat_shared`.
+- **`for_each`** in `cad_batch` steps (with `as`, `$item`, `$item_index`): a
+  literal list expands at plan time under the step ceiling, policy, pre-check
+  and preview; a `$ref` at run time. The `mark_circle_centres` call-budget cell
+  is one call.
+- **`next`** on error envelopes: `[{tool, args_patch, why}]` in structured
+  content for `stale_revision`, `unknown_handle`, `not_found`,
+  `active_document_changed`, `cad_not_running`, `application_busy` and
+  `cad_connection_lost`, naming only `read` / `safe` tools (or the refused call
+  with its revision patched) the client can call; the text content is
+  unchanged.
+- **`drawing_critique(trace=True)`**: `introduced_by` on every issue that names
+  handles - the journal row that created the entity - or `null` with
+  `trace_reason: "not_in_journal"`.
+- **Evidence badges**: `discovery/evidence.json` (`scripts/build_evidence.py`,
+  `--check`) gives each tool `pass` / `partial` / `fail` / `unmeasured` from
+  the newest live smoke matrix; `describe_tool` and `docs/tool-inventory.json`
+  carry it.
+- **`EVIDENCE_FLOOR`** (`off` default, `live`): on the live engine, a tool
+  whose evidence is not `pass` is hidden and refused `policy_refused`.
+- **The mutation table**: `benchmarks/mutations.py` seeds defects one at a time
+  into a clean reference sheet and publishes
+  `benchmarks/results/published/mutation-catch.json`: 13 of 15 caught; the
+  two misses (a 5 mm corner overshoot, a circle copied onto itself) are kept
+  in the file.
+- **The clause matrix**: `docs/standards/clauses.json` ->
+  `docs/standards-clause-coverage.md` (`scripts/build_clause_coverage.py`,
+  `--check`), auto / partial / manual per topic of ISO 5457, ISO 7200,
+  ISO 128, ISO 129, ISO 1101 and ISA-5.1, with the checks and tests behind
+  each row.
+- **`lift_to_model`**: foreign wall line pairs into `ACADMCP_ARCH` wall records
+  and ISA-5.1-tagged INSERTs into P&ID nodes (`lifted: true`), changing only
+  layers and XDATA.
+- **`markup_ingest`**: red ink on a scanned or photographed sheet traced into
+  polylines on `MARKUP`, aligned by the printed frame and reporting
+  `alignment_error_mm`; capability `raster_markup` without numpy / Pillow.
+
+### Changed
+
+- **The LISP default (#23).** Under `LISP_POLICY=read` (the default) every form
+  outside the AutoLISP read tier is refused (reason `outside_read_tier`):
+  `open`, `close`, `read-line`, `write-line`, `vl-registry-*`, `setenv`,
+  `setcfg`, any unknown function, and a `princ` / `prin1` / `print` with a file
+  argument. Up to 1.8.1 such a form fell through to the 1.7 denylist and ran
+  unless that list named it. Restore: `LISP_POLICY=denylist`.
+
+### Fixed
+
+- #23: `system_run_lisp` no longer runs file, registry and environment writes
+  the denylist did not name (see *Changed*).
+- #35: a crashed or restarted AutoCAD drops the cached proxy and answers
+  `cad_connection_lost` (retryable; the next call reattaches) instead of
+  leaving every call dead until a restart; a drop after a mutating job reached
+  the document is `unknown_commit`. The approach follows PR #26.
+- #27: a call abandoned at `COM_CALL_TIMEOUT` makes later calls refuse at once
+  with `application_busy`, naming the stuck tool and its age, until it returns;
+  `system_status.abandoned_job` reports it.
+- #28: two servers on one AutoCAD see each other (`system_status.seat`,
+  `CAD_SEAT`), and `drawing_new`'s bootstrap reports `status: "degraded"` with
+  the failed items instead of `ok: true`.
+- #22: `analysis_entities_in_region` on COM selects with
+  `Select(acSelectionSetCrossing, ...)`; `SelectCrossing` does not exist. The
+  approach follows PR #21.
+- #24: `tol_lower` is described by one sentence on the three dimension tools,
+  and deviation mode returns the drawn `tolerance` texts with a warning for a
+  negative `tol_lower`.
+- #25: the ISO 3098 lettering check grades the paper height on drawings that
+  declare inches, feet, cm or m, and keeps the raw reading when the declared
+  unit contradicts the content (`units_contradicted`).
+- #36: AutoCAD installs are read from the registry on any drive, and an unset
+  `ACCORECONSOLE_PATH` finds `accoreconsole.exe` on D:\ too.
+- `system_run_lisp` on COM never returns a value an earlier call left in
+  `USERS1`: a fresh sentinel and `vl-catch-all-apply` give
+  `lisp_runtime_error` / `lisp_not_executed`. The approach follows PR #29.
+- Stage 1 review: a connection drop in a later STA job of a sliced
+  `entity_delete_many` / `entity_batch_create`, after an earlier job reached
+  the document, is recorded `unknown_commit` and moves the revision.
+- Stage 1 review: the `tolerance` texts are formatted at the drawn dimension's
+  own DIMTDEC / DIMTZIN (`precision_source: "dimension"`, else `"default"`).
+
 ## [1.8.1] - 2026-12-11
 
 One tool: sheet nesting. 257 -> 258 tools; the resources (13) and prompt
