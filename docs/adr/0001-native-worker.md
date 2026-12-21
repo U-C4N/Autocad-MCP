@@ -116,3 +116,10 @@ singles) makes the spike the obvious next measurement.
   design spec.
 - If neither fires, the deferral stands with the reasons above and the live engine
   stays pure COM.
+
+## Outcome (2026-12-21)
+
+1.9.0 ships without the worker, and the rule was not evaluated: the 1.9.0 round
+(the tracker fixes, `autocad-mcp doctor`, and the nine ideas) did not include the
+spike, so no measurement exists for either clause. The deferral moves to 1.10.0
+under the same rule, unchanged; the live engine stays pure COM.

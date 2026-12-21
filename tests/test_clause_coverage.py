@@ -15,7 +15,7 @@ import json
 import re
 import subprocess
 import sys
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 import pytest
@@ -55,7 +55,7 @@ def _engineering_literals() -> frozenset[str]:
     return frozenset(found)
 
 
-@lru_cache(maxsize=None)
+@cache
 def _test_functions(rel: str) -> frozenset[str]:
     tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
     return frozenset(

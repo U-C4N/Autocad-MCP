@@ -37,7 +37,7 @@ def claude_md() -> str:
 @pytest.fixture(scope="module")
 def unreleased() -> str:
     text = _read("CHANGELOG.md")
-    start = text.index("## [Unreleased]")
+    start = text.index("## [1.9.0]")
     end = text.index("\n## [", start + 1)
     return text[start:end]
 
@@ -166,7 +166,9 @@ def _corpus_counts() -> tuple[int, int]:
 
 def test_readme_alias_counts_equal_the_corpus(readme):
     commands, phrases = _corpus_counts()
-    found = re.findall(r"([\d,]+) AutoCAD command names and ([\d,]+) distinct synonym phrases", readme)
+    found = re.findall(
+        r"([\d,]+) AutoCAD command names and ([\d,]+) distinct synonym phrases", readme
+    )
     assert found, "the corpus sentence moved"
     for c, p in found:
         assert int(c.replace(",", "")) == commands
@@ -189,7 +191,7 @@ def test_system_status_has_a_doctor_synonym():
         "EVIDENCE_FLOOR",
         "lift_to_model",
         "markup_ingest",
-        "system_status(detail=\"doctor\")",
+        'system_status(detail="doctor")',
         "cli.py",
     ],
 )

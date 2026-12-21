@@ -113,7 +113,9 @@ async def test_no_tolerance_block_outside_deviation_mode(client):
 
 @pytest.mark.asyncio
 async def test_fit_does_not_warn(client):
-    out = await _call(client, "dimension_diameter", {"x1": -10, "y1": 0, "x2": 10, "y2": 0, "fit": "p6"})
+    out = await _call(
+        client, "dimension_diameter", {"x1": -10, "y1": 0, "x2": 10, "y2": 0, "fit": "p6"}
+    )
     assert out["tolerance"]["lower_text"].startswith("+")
     assert not [w for w in out.get("warnings") or [] if "tol_lower" in w]
 

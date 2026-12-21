@@ -12,7 +12,7 @@ COVERAGE
 Rows come only from the double entry ``engineering/mech/standards/data/
 din509.{a,b}.json``, generated into ``_rows.py`` by
 ``scripts/build_standards.py``. **This build ships no row**: the licensed copy
-was not at hand, so forms E and F are deferred to 1.9.0 by name and every
+was not at hand, so forms E and F are deferred to 1.10.0 by name and every
 lookup is refused - a wrong relief depth is a wrong workshop drawing, while a
 narrow table is merely narrow.
 

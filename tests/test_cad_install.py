@@ -5,8 +5,6 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import pytest
-
 from backends import cad_install, dwg_read
 from backends.cad_install import CadInstall, find_autocad_installs
 
@@ -28,7 +26,9 @@ def _rows(tmp_path: Path):
 def test_installs_are_read_newest_first(tmp_path):
     rows, c, d = _rows(tmp_path)
     installs = find_autocad_installs(reader=lambda: iter(rows))
-    assert [i.release for i in installs] == ["R25.1", "R24.3"], "a row without AcadLocation is skipped"
+    assert [i.release for i in installs] == ["R25.1", "R24.3"], (
+        "a row without AcadLocation is skipped"
+    )
     first, second = installs
     assert isinstance(first, CadInstall)
     assert first.product_key == "ACAD-9101:409" and first.name == "AutoCAD 2026"
@@ -66,7 +66,9 @@ def test_the_absent_refusal_names_every_searched_folder(tmp_path, monkeypatch):
     fake = find_autocad_installs(reader=lambda: rows)
     monkeypatch.delenv("ACCORECONSOLE_PATH", raising=False)
     monkeypatch.setattr(cad_install, "find_autocad_installs", lambda reader=None: fake)
-    monkeypatch.setattr(dwg_read, "ACCORE_DEFAULT_PATH", str(tmp_path / "nope" / "accoreconsole.exe"))
+    monkeypatch.setattr(
+        dwg_read, "ACCORE_DEFAULT_PATH", str(tmp_path / "nope" / "accoreconsole.exe")
+    )
     exe, why = dwg_read.accoreconsole_exe()
     assert exe is None
     assert str(c) in why and str(d) in why

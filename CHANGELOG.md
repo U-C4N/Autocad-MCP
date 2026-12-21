@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.9.0] - 2026-12-21
 
 Two rounds on one branch. Stage 1 fixes eight tracker issues and adds
 `autocad-mcp doctor` and `autocad-mcp try`; stage 2 ships nine ideas. Two tools
@@ -80,6 +80,10 @@ and prompt templates (5) are unchanged.
   `setcfg`, any unknown function, and a `princ` / `prin1` / `print` with a file
   argument. Up to 1.8.1 such a form fell through to the 1.7 denylist and ran
   unless that list named it. Restore: `LISP_POLICY=denylist`.
+- Every item earlier releases had deferred to 1.9.0 now names 1.10.0 (code,
+  messages, tests and docs; `DEFERRED_RELEASE` in
+  `engineering/mech/standards/transcription.py`). ADR 0001 keeps its text and
+  gains a dated note: the native worker's rule was not evaluated for 1.9.0.
 
 ### Fixed
 
@@ -114,6 +118,29 @@ and prompt templates (5) are unchanged.
   the document, is recorded `unknown_commit` and moves the revision.
 - Stage 1 review: the `tolerance` texts are formatted at the drawn dimension's
   own DIMTDEC / DIMTZIN (`precision_source: "dimension"`, else `"default"`).
+- Stage 2 review: in `cad_batch`, an element of a literal `for_each` list whose
+  reference fails at run time starts its step's `bind` list afresh, as a
+  successful element does; a `bind` name an earlier step used no longer ends
+  the batch in `internal` after earlier steps were written.
+- Stage 2 review: `drawing_critique(trace=True)` reads the journal until it
+  finds the creating call, so an entity edited more than 50 times is still
+  traced (it was `not_in_journal`).
+
+### Not in 1.9.0
+
+- Everything 1.8.1 left open for 1.9.0 is still open and now targets 1.10.0:
+  the B40 feature-table rows (all eight tables, each waiting on its licensed
+  copy), the LISP write tier, batch lease and `confirm_large`, `cad_batch` step
+  coalescing, the `pid_project` write side, `mech_part_revise`'s
+  reconciliation and keep-the-hand-edit modes, DWG export and AUDIT through
+  `accoreconsole`, IEC 60617 electrical schematics, and the native .NET worker
+  (ADR 0001).
+- `lift_to_model` writes no ports on a lifted P&ID symbol, so `pid_line_draw`
+  cannot end on one; holes are a later kind.
+- The mutation table's two misses are recorded, not fixed: `untrimmed_corner`
+  does not see a 5 mm overshoot, and `duplicate_entities` compares LINEs only.
+- `EVIDENCE_FLOOR=live` refuses `cad_batch` as well, because its evidence is
+  `partial`.
 
 ## [1.8.1] - 2026-12-11
 

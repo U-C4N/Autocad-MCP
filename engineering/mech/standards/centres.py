@@ -9,7 +9,7 @@ COVERAGE
 Rows come only from the double entry ``engineering/mech/standards/data/
 din332_1.{a,b}.json``, generated into ``_rows.py`` by
 ``scripts/build_standards.py``. **This build ships no row**: the licensed copy
-was not at hand, so forms A and B are deferred to 1.9.0 by name and every
+was not at hand, so forms A and B are deferred to 1.10.0 by name and every
 lookup is refused. Form R is not drawn by this build at all: its profile is an
 arc form whose radius is not transcribed here, and it is refused outright
 rather than approximated by the straight 60 degree cone of forms A and B.

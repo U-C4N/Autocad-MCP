@@ -4,7 +4,7 @@
       "command": "uvx",
       "args": [
         "--from",
-        "${AUTOCAD_MCP_SOURCE:-autocad-mcp-pro[com,pdf,office]==1.8.1}",
+        "${AUTOCAD_MCP_SOURCE:-autocad-mcp-pro[com,pdf,office]==1.9.0}",
         "autocad-mcp"
       ],
       "env": {

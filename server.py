@@ -15868,10 +15868,10 @@ def prompt_electrical_schematic(
     return f"""You are drafting an electrical schematic for '{circuit_name}' ({voltage}) with the tools this
 server has today.
 
-WHAT IS NOT HERE YET: electrical schematics are a 1.9.0 item. There is no IEC 60617 symbol
+WHAT IS NOT HERE YET: electrical schematics are a 1.10.0 item. There is no IEC 60617 symbol
 catalogue, no wire-numbering or ladder tool and no electrical critique, so nothing checks that
 the circuit is right. Label the result a DRAFT, say so in the title block, and keep every
-symbol a real block with attributes so the 1.9.0 tools can read it later.
+symbol a real block with attributes so the 1.10.0 tools can read it later.
 
 WORKFLOW
 1. drawing_new() — then drawing_settings(settings={{"units": "mm"}}).

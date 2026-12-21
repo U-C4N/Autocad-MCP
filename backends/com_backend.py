@@ -10132,7 +10132,7 @@ class ComBackend(ComCheckpoints, AutoCADBackend):
         size = check_max_px(max_px)
         if overlay_handles:
             # Same boundary as view_screenshot_grounded; labels on the export
-            # render are 1.9.0 (highlighting) scope.
+            # render are 1.10.0 (highlighting) scope.
             raise UnsupportedCapabilityError(
                 "handle_overlay",
                 "view_render: the live backend does not label handles on its images. "
@@ -10475,10 +10475,10 @@ class ComBackend(ComCheckpoints, AutoCADBackend):
             sentinel = f"!PENDING:{secrets.token_hex(8)}"
             wrapped = (
                 f'(vl-load-com)(setvar "USERS1" "{sentinel}")'
-                "((lambda (acadmcp:r) (setvar \"USERS1\" "
+                '((lambda (acadmcp:r) (setvar "USERS1" '
                 "(if (vl-catch-all-error-p acadmcp:r) "
-                "(strcat \"ERR:\" (vl-catch-all-error-message acadmcp:r)) "
-                "(strcat \"OK:\" (vl-princ-to-string acadmcp:r)))))"
+                '(strcat "ERR:" (vl-catch-all-error-message acadmcp:r)) '
+                '(strcat "OK:" (vl-princ-to-string acadmcp:r)))))'
                 f" (vl-catch-all-apply (quote (lambda () (progn {expression}))) nil))"
             )
             self._safe_send_command(doc, wrapped)

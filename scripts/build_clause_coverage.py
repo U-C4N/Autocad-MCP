@@ -75,8 +75,7 @@ def render(rows: list[dict]) -> str:
             f"| {len(mine)} |"
         )
     out.append(
-        f"| **Total** | {totals['auto']} | {totals['partial']} | {totals['manual']} "
-        f"| {len(rows)} |"
+        f"| **Total** | {totals['auto']} | {totals['partial']} | {totals['manual']} | {len(rows)} |"
     )
     out.append("")
     for name in names:

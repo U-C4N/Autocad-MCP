@@ -108,4 +108,4 @@ item. Say "draft" when anything is open.
 Do not promise these: transcribed DIN 471/472, DIN 509, DIN 332 and ISO 3601-2
 rows (every size is refused), a revision that keeps a hand edit, a
 project-wide P&ID tag sequence, the AutoLISP write tier, a native .NET worker
-and electrical schematics (1.9.0).
+and electrical schematics (1.10.0).

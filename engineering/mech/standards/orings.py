@@ -16,7 +16,7 @@ each with its own coverage: ``ROWS_RADIAL_STATIC`` (registered as
 double entry ``engineering/mech/standards/data/iso3601_2.{a,b}.json``, generated
 into ``_rows.py`` by ``scripts/build_standards.py``. **This build ships no row
 of either table**: the licensed copy was not at hand, so both are deferred to
-1.9.0 by name and every lookup is refused - the groove width and depth decide
+1.10.0 by name and every lookup is refused - the groove width and depth decide
 whether the seal works, and they are never written from memory or from a seal
 maker's catalogue.
 

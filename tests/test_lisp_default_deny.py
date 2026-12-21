@@ -144,7 +144,7 @@ def test_a_print_passed_as_a_function_value_never_runs(name):
 
 
 def test_the_read_tier_keeps_its_denylist_second_pass():
-    refusal = _refused('(+ 1 2) ;| command |;')
+    refusal = _refused("(+ 1 2) ;| command |;")
     assert refusal.reason == "denylist_second_pass"
 
 

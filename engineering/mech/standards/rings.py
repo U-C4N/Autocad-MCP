@@ -12,7 +12,7 @@ COVERAGE
 Rows come only from the double entry ``engineering/mech/standards/data/
 din471.{a,b}.json`` and ``din472.{a,b}.json``, generated into ``_rows.py`` by
 ``scripts/build_standards.py``. **This build ships no row of either table**: the
-licensed copies were not at hand, so both are deferred to 1.9.0 by name and
+licensed copies were not at hand, so both are deferred to 1.10.0 by name and
 every lookup is refused - the groove diameter is the number a wrong drawing gets
 wrong, and it is never written from memory or from a ring maker's catalogue.
 
