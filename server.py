@@ -187,10 +187,6 @@ async def autocad_lifespan(server):
             "DISABLED. The server will execute any AutoCAD command or LISP expression "
             "the client sends. Do NOT enable this on a network-reachable instance."
         )
-    try:
-        await _apply_tool_profile()
-    except Exception as exc:  # profile trouble must never block startup
-        log.warning("Tool profile could not be applied: %s", exc)
     backend = None
     # B12/B13: one operation journal per server, written through to
     # <ACADMCP_STATE_DIR>/journal.sqlite3 so a client id replays after a restart
@@ -213,6 +209,13 @@ async def autocad_lifespan(server):
     except Exception as exc:
         log.error("Backend initialization failed: %s", exc)
         context = {"backend": None, "init_error": str(exc), "operations": operations}
+    # EVIDENCE_FLOOR judges by engine (policy.py), so the engine is recorded
+    # once the backend is chosen and before the profile's visibility runs.
+    policy.set_engine(getattr(backend, "name", None))
+    try:
+        await _apply_tool_profile()
+    except Exception as exc:  # profile trouble must never block startup
+        log.warning("Tool profile could not be applied: %s", exc)
     context["save_recovery"] = save_recovery
     # One yield, outside the try that builds the backend: an exception thrown
     # into the generator at shutdown must reach `finally`, not a second yield.

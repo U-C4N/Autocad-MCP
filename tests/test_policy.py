@@ -90,6 +90,8 @@ async def test_the_defaults_are_permissive():
         "ceiling": "escape",
         "allowlist": [],
         "denylist": [],
+        "evidence_floor": "off",
+        "evidence_floor_active": False,
     }
     for name in ("entity_create_line", "entity_delete", "drawing_purge", "system_run_command"):
         assert policy.allowed(name, _cost(name)), name

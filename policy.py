@@ -31,6 +31,14 @@ The policy is checked at four points (``check`` is the one rule they share):
 case it can reach) is not held against the ceiling, every step it plans is.
 The discovery proxies (``search_tools``, ``describe_tool``, ``call_tool``) are
 never refused themselves - ``call_tool`` is judged by its target.
+
+``EVIDENCE_FLOOR=live`` adds one rule after those: on the live (COM) engine a
+tool whose live evidence (``discovery/evidence.py``) is not ``pass`` is
+refused with ``policy="evidence_floor"`` and ``reason`` = its state
+(``partial`` / ``fail`` / ``unmeasured``). The discovery proxies and
+:data:`EVIDENCE_EXEMPT` are never refused by it, and on the headless engine it
+is inactive. The engine comes from :func:`set_engine`, which the lifespan calls
+once the backend is chosen and before the tool profile is applied.
 """
 
 from __future__ import annotations
@@ -55,6 +63,16 @@ PER_STEP_TOOLS: frozenset[str] = frozenset({"cad_batch"})
 
 #: The search-mode proxies: never refused by name; ``call_tool``'s target is.
 DISCOVERY_TOOLS: frozenset[str] = frozenset({"search_tools", "describe_tool", "call_tool"})
+
+#: Never refused by the evidence floor: the proxies and the three system readers
+#: an operator needs to see why everything else is refused.
+EVIDENCE_EXEMPT: frozenset[str] = DISCOVERY_TOOLS | frozenset(
+    {"system_status", "system_about", "system_capabilities"}
+)
+
+#: The engine the server runs (``com`` / ``ezdxf``), or None before the lifespan
+#: chose one; set by :func:`set_engine`.
+_ENGINE: str | None = None
 
 #: The ceiling of the request being served (``read`` for a read-only token),
 #: or None. Set by ``AuditMiddleware`` for the length of one tool call.
@@ -84,8 +102,10 @@ class PolicyRefusedError(ToolError):
         tool: str | None,
         allowed_cost: str,
         cost: str | None = None,
+        reason: str | None = None,
     ):
         super().__init__(message)
+        self.reason = reason
         self.policy = policy
         self.tool = tool
         self.allowed_cost = allowed_cost
@@ -98,6 +118,8 @@ class PolicyRefusedError(ToolError):
             row["tool"] = self.tool
         if self.cost is not None:
             row["cost"] = self.cost
+        if self.reason is not None:
+            row["reason"] = self.reason
         return row
 
 
@@ -147,6 +169,47 @@ def denylist() -> tuple[str, ...]:
 def max_cost() -> str:
     value = getattr(_settings(), "max_tool_cost", "escape") or "escape"
     return value if value in _RANK else "escape"
+
+
+def set_engine(name: str | None) -> None:
+    """Record the engine the server runs (``com`` / ``ezdxf``; None = not chosen)."""
+    global _ENGINE
+    _ENGINE = None if name is None else str(name).strip().lower() or None
+
+
+def engine() -> str | None:
+    return _ENGINE
+
+
+def evidence_floor() -> str:
+    """``EVIDENCE_FLOOR`` as configured (``off`` / ``live``)."""
+    value = getattr(_settings(), "evidence_floor", "off") or "off"
+    return value if value in ("off", "live") else "off"
+
+
+def floor_active() -> bool:
+    """True when the evidence floor refuses anything: ``live`` on the COM engine."""
+    return evidence_floor() == "live" and _ENGINE == "com"
+
+
+def _evidence_refusal(tool: str, cost: str | None) -> PolicyRefusedError | None:
+    if not floor_active() or tool in EVIDENCE_EXEMPT:
+        return None
+    from discovery.evidence import load_evidence
+
+    state = load_evidence()["tools"][tool]["live"]
+    if state == "pass":
+        return None
+    return PolicyRefusedError(
+        f"policy_refused: {tool!r} has live evidence {state!r}, not 'pass', and "
+        "EVIDENCE_FLOOR is 'live' on the COM engine, so only tools a live smoke "
+        "passed run. Nothing ran.",
+        policy="evidence_floor",
+        tool=tool,
+        allowed_cost=ceiling(),
+        cost=cost,
+        reason=state,
+    )
 
 
 def server_ceiling() -> str:
@@ -206,10 +269,8 @@ def refusal(tool: str, cost: str | None) -> PolicyRefusedError | None:
             allowed_cost=limit,
             cost=cost,
         )
-    if tool in PER_STEP_TOOLS:
-        return None
     effective = cost if cost in _RANK else "escape"
-    if _RANK[effective] > _RANK[limit]:
+    if tool not in PER_STEP_TOOLS and _RANK[effective] > _RANK[limit]:
         rule = _binding_rule(limit)
         why = {
             "read_only": "the server runs READ_ONLY",
@@ -224,7 +285,7 @@ def refusal(tool: str, cost: str | None) -> PolicyRefusedError | None:
             allowed_cost=limit,
             cost=effective,
         )
-    return None
+    return _evidence_refusal(tool, cost)
 
 
 def check(tool: str, cost: str | None) -> None:
@@ -261,7 +322,9 @@ def check_write(path) -> None:
 
 def restrictive() -> bool:
     """True when anything narrows the default (every tool, every cost)."""
-    return bool(read_only() or allowlist() or denylist() or max_cost() != "escape")
+    return bool(
+        read_only() or allowlist() or denylist() or max_cost() != "escape" or floor_active()
+    )
 
 
 def unmatched_patterns(registered) -> dict[str, list[str]]:
@@ -302,6 +365,8 @@ def describe(registered=None) -> dict:
         "ceiling": server_ceiling(),
         "allowlist": list(allowlist()),
         "denylist": list(denylist()),
+        "evidence_floor": evidence_floor(),
+        "evidence_floor_active": floor_active(),
     }
     if registered is not None:
         unmatched = unmatched_patterns(registered)

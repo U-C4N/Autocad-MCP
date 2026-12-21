@@ -34,6 +34,11 @@ CAD_LAUNCH_MODES: tuple[str, ...] = ("auto", "never")
 #: document-switching tools while one is.
 CAD_SEAT_MODES: tuple[str, ...] = ("warn", "guard")
 
+#: ``EVIDENCE_FLOOR`` values; the first is the default. ``live`` hides and
+#: refuses, on the live (COM) engine, every tool whose live evidence in
+#: ``discovery/evidence.json`` is not ``pass`` (``policy.py``).
+EVIDENCE_FLOOR_MODES: tuple[str, ...] = ("off", "live")
+
 
 def parse_cad_launch(raw: str | None) -> str:
     """A ``CAD_LAUNCH`` value; an unknown one is refused by name.
@@ -66,6 +71,23 @@ def parse_cad_seat(raw: str | None) -> str:
         raise ValueError(
             f"CAD_SEAT={raw!r} is not a seat mode. Valid values: "
             f"{', '.join(CAD_SEAT_MODES)} (default {CAD_SEAT_MODES[0]!r})."
+        )
+    return value
+
+
+def parse_evidence_floor(raw: str | None) -> str:
+    """An ``EVIDENCE_FLOOR`` value; an unknown one is refused by name.
+
+    Refused like ``CAD_LAUNCH``: a misspelt ``live`` falling back to ``off``
+    would leave the operator believing unproven tools are kept away.
+    """
+    value = str(raw or "").strip().lower()
+    if not value:
+        return EVIDENCE_FLOOR_MODES[0]
+    if value not in EVIDENCE_FLOOR_MODES:
+        raise ValueError(
+            f"EVIDENCE_FLOOR={raw!r} is not an evidence floor. Valid values: "
+            f"{', '.join(EVIDENCE_FLOOR_MODES)} (default {EVIDENCE_FLOOR_MODES[0]!r})."
         )
     return value
 
@@ -150,6 +172,18 @@ class Settings:
         return parse_cad_seat(os.environ.get("CAD_SEAT"))
 
     @property
+    def evidence_floor(self) -> str:
+        """``EVIDENCE_FLOOR``: ``off`` (default) or ``live``.
+
+        Under ``live`` on the COM engine a tool without a ``pass`` in
+        ``discovery/evidence.json`` is neither listed nor callable
+        (``policy_refused``, ``reason`` = its evidence state); the headless
+        engine ignores it. Read live and read-only, like ``cad_launch``; an
+        unknown value is refused by name.
+        """
+        return parse_evidence_floor(os.environ.get("EVIDENCE_FLOOR"))
+
+    @property
     def accoreconsole_path(self) -> str:
         """``ACCORECONSOLE_PATH`` as set, stripped ("" when unset; K1, 1.8.0).
 
@@ -182,6 +216,8 @@ class Settings:
         parse_cad_launch(os.environ.get("CAD_LAUNCH"))
         # #28: and so does a misspelt CAD_SEAT.
         parse_cad_seat(os.environ.get("CAD_SEAT"))
+        # And a misspelt EVIDENCE_FLOOR.
+        parse_evidence_floor(os.environ.get("EVIDENCE_FLOOR"))
 
         raw_paths = os.environ.get("ALLOWED_PATHS", "").strip()
         self.allowed_paths: list[Path] = []
