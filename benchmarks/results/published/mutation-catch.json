@@ -1,0 +1,238 @@
+{
+  "generated_at": "2026-12-21T12:49:43+00:00",
+  "schema": "mutation-catch/1.0",
+  "engine": "ezdxf",
+  "reference": {
+    "clean": true,
+    "content": "a 120 x 80 plate of four LINEs with a 30 mm hole on the ISO mech layers, dimensioned by dimension_auto; instruments FT-101 and FIC-101 joined by an electric signal line"
+  },
+  "mutations": [
+    {
+      "id": "dim_text_override",
+      "expected_focus": "dimension_truth",
+      "description": "the 120 mm width dimension's text overridden to 125",
+      "caught_by": [
+        "dimension_truth"
+      ],
+      "caught": true,
+      "issues": 2,
+      "codes": [
+        "dimension_truth:dim_override_disagrees",
+        "dimension_truth:dim_render_stale"
+      ]
+    },
+    {
+      "id": "untrimmed_corner",
+      "expected_focus": "untrimmed_corner",
+      "description": "the bottom edge overshoots the right corner by 5 mm",
+      "caught_by": [],
+      "caught": false,
+      "issues": 0,
+      "codes": []
+    },
+    {
+      "id": "corner_gap",
+      "expected_focus": "untrimmed_corner",
+      "description": "the right edge starts 0.25 mm above the corner",
+      "caught_by": [
+        "untrimmed_corner"
+      ],
+      "caught": true,
+      "issues": 1,
+      "codes": []
+    },
+    {
+      "id": "lineweight_not_bylayer",
+      "expected_focus": "property_override",
+      "description": "the hole's lineweight set to 0.70 mm instead of ByLayer",
+      "caught_by": [
+        "property_override"
+      ],
+      "caught": true,
+      "issues": 1,
+      "codes": [
+        "property_override:lineweight_not_bylayer"
+      ]
+    },
+    {
+      "id": "color_not_bylayer",
+      "expected_focus": "property_override",
+      "description": "the top edge coloured red (ACI 1) instead of ByLayer",
+      "caught_by": [
+        "property_override"
+      ],
+      "caught": true,
+      "issues": 1,
+      "codes": [
+        "property_override:color_not_bylayer"
+      ]
+    },
+    {
+      "id": "linetype_not_bylayer",
+      "expected_focus": "property_override",
+      "description": "the left edge given the HIDDEN linetype instead of ByLayer",
+      "caught_by": [
+        "property_override"
+      ],
+      "caught": true,
+      "issues": 1,
+      "codes": [
+        "property_override:linetype_not_bylayer"
+      ]
+    },
+    {
+      "id": "duplicate_entity",
+      "expected_focus": "duplicate_entities",
+      "description": "the left edge copied onto itself",
+      "caught_by": [
+        "duplicate_entities"
+      ],
+      "caught": true,
+      "issues": 1,
+      "codes": []
+    },
+    {
+      "id": "duplicate_circle",
+      "expected_focus": "duplicate_entities",
+      "description": "the hole copied onto itself",
+      "caught_by": [
+        "dimension_truth"
+      ],
+      "caught": false,
+      "issues": 1,
+      "codes": [
+        "dimension_truth:dim_unbound"
+      ]
+    },
+    {
+      "id": "construction_left",
+      "expected_focus": "construction_left",
+      "description": "a construction xline through the hole centre left behind",
+      "caught_by": [
+        "construction_left"
+      ],
+      "caught": true,
+      "issues": 1,
+      "codes": []
+    },
+    {
+      "id": "layer_color",
+      "expected_focus": "layer_color",
+      "description": "the GEOMETRY layer recoloured green (ACI 3)",
+      "caught_by": [
+        "layer_color"
+      ],
+      "caught": true,
+      "issues": 1,
+      "codes": []
+    },
+    {
+      "id": "layer_lineweight_non_iso",
+      "expected_focus": "iso128",
+      "description": "the GEOMETRY layer given 0.30 mm, outside the ISO 128 series",
+      "caught_by": [
+        "iso128"
+      ],
+      "caught": true,
+      "issues": 1,
+      "codes": []
+    },
+    {
+      "id": "dim_overlap",
+      "expected_focus": "dim_overlap",
+      "description": "a second width dimension drawn on the first",
+      "caught_by": [
+        "dim_overlap"
+      ],
+      "caught": true,
+      "issues": 1,
+      "codes": []
+    },
+    {
+      "id": "pid_duplicate_tag",
+      "expected_focus": "pid_duplicate_tag",
+      "description": "a second instrument bubble tagged FIC-101",
+      "caught_by": [
+        "pid_duplicate_tag"
+      ],
+      "caught": true,
+      "issues": 1,
+      "codes": []
+    },
+    {
+      "id": "pid_illegal_tag",
+      "expected_focus": "pid_illegal_tag",
+      "description": "FT-101's function letters retyped as FCI in the attribute",
+      "caught_by": [
+        "pid_illegal_tag"
+      ],
+      "caught": true,
+      "issues": 1,
+      "codes": []
+    },
+    {
+      "id": "pid_dangling_line",
+      "expected_focus": "pid_dangling_line",
+      "description": "FIC-101 moved 10 mm up after its signal line was drawn",
+      "caught_by": [
+        "pid_dangling_line"
+      ],
+      "caught": true,
+      "issues": 1,
+      "codes": []
+    }
+  ],
+  "by_focus": {
+    "construction_left": {
+      "seeded": 1,
+      "caught": 1
+    },
+    "dim_overlap": {
+      "seeded": 1,
+      "caught": 1
+    },
+    "dimension_truth": {
+      "seeded": 1,
+      "caught": 1
+    },
+    "duplicate_entities": {
+      "seeded": 2,
+      "caught": 1
+    },
+    "iso128": {
+      "seeded": 1,
+      "caught": 1
+    },
+    "layer_color": {
+      "seeded": 1,
+      "caught": 1
+    },
+    "pid_dangling_line": {
+      "seeded": 1,
+      "caught": 1
+    },
+    "pid_duplicate_tag": {
+      "seeded": 1,
+      "caught": 1
+    },
+    "pid_illegal_tag": {
+      "seeded": 1,
+      "caught": 1
+    },
+    "property_override": {
+      "seeded": 3,
+      "caught": 3
+    },
+    "untrimmed_corner": {
+      "seeded": 2,
+      "caught": 1
+    }
+  },
+  "seeded": 15,
+  "caught": 13,
+  "catch_rate": 0.8666666666666667,
+  "missed": [
+    "untrimmed_corner",
+    "duplicate_circle"
+  ]
+}
