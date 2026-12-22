@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="AutoCAD MCP Pro mark: a drafted A with a dimension line for its crossbar and a connection node at its apex">
-  <title>AutoCAD MCP Pro</title>
-  <!-- The mark: a letter A drawn as two strokes, its crossbar an ISO dimension line (measured, never typed), its apex the node a client connects to. Dark-background variant. -->
-  <defs>
-    <marker id="arrow-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="#fbbf24"/>
-    </marker>
-  </defs>
-  <!-- legs -->
-  <path d="M 46 214 L 128 50 L 210 214" fill="none" stroke="#e5e7eb" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- extension ticks of the dimension -->
-  <path d="M 86 136 L 86 172 M 170 136 L 170 172" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
-  <!-- the crossbar is a dimension line -->
-  <path d="M 90 154 L 166 154" stroke="#fbbf24" stroke-width="7" stroke-linecap="butt" marker-start="url(#arrow-d)" marker-end="url(#arrow-d)"/>
-  <!-- the apex node -->
-  <circle cx="128" cy="50" r="19" fill="#0d1117" stroke="#38bdf8" stroke-width="7"/>
-  <circle cx="128" cy="50" r="6" fill="#38bdf8"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="AutoCAD MCP Pro"><path d="M103.8 58.7L41.4 204.6L36.0 246.0L63.3 214.4L130.2 70.6ZM152.2 58.7L214.6 204.6L220.0 246.0L192.7 214.4L125.8 70.6Z" fill="#e8edf2" stroke="#e8edf2" stroke-width="3" stroke-linejoin="round"/><path d="M114.8 170H141.2" stroke="#fbbf24" stroke-width="9"/><path d="M84.8 170L116.8 158V182ZM171.2 170L139.2 158V182Z" fill="#fbbf24"/><circle cx="128" cy="40" r="24" fill="none" stroke="#38bdf8" stroke-width="11"/><circle cx="128" cy="40" r="7" fill="#38bdf8"/></svg>

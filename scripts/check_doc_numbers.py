@@ -116,8 +116,20 @@ LIVE_DIR = "benchmarks/results/live"
 LIVE_MATRIX = "matrix.json"
 LIVE_HARNESS_SCHEMA = "acadmcp-live-harness/1"
 
-#: The documents whose live claims are held to evidence.
-LIVE_CLAIM_FILES: tuple[str, ...] = ("README.md", "CLAUDE.md")
+#: The documents whose live claims are held to evidence: the README, the pages
+#: it hands its reference sections to, and CLAUDE.md.
+LIVE_CLAIM_FILES: tuple[str, ...] = (
+    "README.md",
+    "CLAUDE.md",
+    "docs/configuration.md",
+    "docs/development.md",
+    "docs/engines.md",
+    "docs/gallery.md",
+    "docs/limits.md",
+    "docs/roadmap.md",
+    "docs/tools.md",
+    "docs/whats-new.md",
+)
 
 #: The canonical sentence, ``executed live once by `scripts/smoke_x_com.py`
 #: (AutoCAD 2026)`` with the pinned form ``(AutoCAD 2026, 1.8.0)``. Group 1 the
@@ -469,8 +481,7 @@ CHECKS: list[tuple[str, str, str, str]] = [
     (
         "README.md",
         "A/B fixed count",
-        AB_CURRENT_LABEL
-        + r"\*\* \*\(this release\)\* \| \*\*\d+ / \d+\*\* \| \*\*\d+ %\*\* \| (\d+)",
+        AB_CURRENT_LABEL + r"\*\* \| \*\*\d+ / \d+\*\* \| \*\*\d+ %\*\* \| (\d+)",
         "ab_fixed",
     ),
     (
@@ -487,6 +498,8 @@ CHECKS: list[tuple[str, str, str, str]] = [
     ),
     ("CLAUDE.md", "A/B suite size", r"correctness_suite\.py` \((\d+) checks\)", "ab_total"),
     ("CLAUDE.md", "matrix task count", r"the current set \((\d+) tasks", "matrix_tasks"),
+    ("docs/assets/architecture-dark.svg", "diagram tools", r">(\d+) tools", "tools"),
+    ("docs/assets/architecture-light.svg", "diagram tools", r">(\d+) tools", "tools"),
 ]
 
 

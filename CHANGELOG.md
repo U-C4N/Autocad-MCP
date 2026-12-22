@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Documentation only; the server is unchanged.
+
+### Added
+
+- **A film at the top of the README**: a flange coupling is asked for, drawn
+  call by call, cut along A-A and measured. The sheet in it is the one the
+  server's own tools draw, and the results beside it are theirs. It is a
+  three.js scene: `python -m http.server -d docs` serves the interactive page,
+  and `scripts/render_readme_explainer.py` rebuilds the data, the film and the
+  logo.
+
+### Changed
+
+- **The README is a front page**, at about a fifth of its old size. Its
+  reference sections moved to `docs/`: `tools.md`, `engines.md`,
+  `configuration.md`, `limits.md`, `whats-new.md`, `gallery.md`,
+  `development.md` and `roadmap.md`. The tests that hold those texts follow
+  them, and every link among the pages is held to a file and a heading.
+- The logo and the wordmark are redrawn, lettered in ISO 3098 strokes.
+
+### Fixed
+
+- The architecture diagrams still said 257 tools; `scripts/check_doc_numbers.py`
+  now holds them to the registered count.
+
 ## [1.9.0] - 2026-12-21
 
 Two rounds on one branch. Stage 1 fixes eight tracker issues and adds

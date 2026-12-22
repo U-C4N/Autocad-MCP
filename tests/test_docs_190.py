@@ -24,9 +24,23 @@ def _read(relative: str) -> str:
     return (ROOT / relative).read_text(encoding="utf-8")
 
 
+#: The README is the front page; its reference sections live in these.
+README_PAGES = (
+    "README.md",
+    "docs/configuration.md",
+    "docs/limits.md",
+    "docs/tools.md",
+    "docs/whats-new.md",
+)
+
+
 @pytest.fixture(scope="module")
 def readme() -> str:
-    return _read("README.md")
+    """The README and the pages it links for the detail, as one text."""
+    front = _read("README.md")
+    for page in README_PAGES[1:]:
+        assert f"/{page})" in front or f"/{page}#" in front, f"README.md does not link {page}"
+    return "\n".join(_read(page) for page in README_PAGES)
 
 
 @pytest.fixture(scope="module")

@@ -4,7 +4,7 @@ Headless, a save, an open, a new drawing and a batch boundary keep a durable
 checkpoint (``backends/ezdxf_checkpoints.py``). Live, only
 ``checkpoint_create``, ``transaction_begin`` and the destructive tools do
 (``backends/com_checkpoints.py``): no live save, open or new drawing takes one.
-A sentence in the skill or the README that lists save / open / new drawing as
+A sentence in the skill or the docs that lists save / open / new drawing as
 checkpoint points must therefore say *headless*, and the same document must say
 the live engine does not, or a model on a live seat expects a restore point at
 its last save that does not exist.
@@ -22,7 +22,8 @@ REFERENCE = Path("references") / "recovery-and-transactions.md"
 DOCS = (
     ROOT / ".claude" / "skills" / "autocad-mcp-premium" / REFERENCE,
     ROOT / "plugin" / "skills" / "premium" / REFERENCE,
-    ROOT / "README.md",
+    ROOT / "docs" / "tools.md",
+    ROOT / "docs" / "limits.md",
 )
 
 #: What the live engine checkpoints before: ``ComBackend.transaction_begin``

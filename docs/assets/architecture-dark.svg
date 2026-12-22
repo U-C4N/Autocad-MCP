@@ -31,7 +31,7 @@
 <text x="246" y="209" font-size="13" font-weight="600" fill="#9ca3af" text-anchor="start">5</text>
 <text x="266" y="209" font-size="13" font-weight="400" fill="#e5e7eb" text-anchor="start">CapabilityRefusal · refusal as result</text>
 <rect x="232" y="228" width="308" height="36" rx="8" fill="#0d1117" stroke="#e5e7eb" stroke-width="2"/>
-<text x="386" y="251" font-size="14" font-weight="700" fill="#e5e7eb" text-anchor="middle">257 tools · 13 resources · 5 prompts</text>
+<text x="386" y="251" font-size="14" font-weight="700" fill="#e5e7eb" text-anchor="middle">260 tools · 13 resources · 5 prompts</text>
 <rect x="232" y="274" width="308" height="34" rx="8" fill="#0d1117" stroke="#fbbf24" stroke-width="2"/>
 <text x="386" y="296" font-size="14" font-weight="600" fill="#e5e7eb" text-anchor="middle">typed contract · backends/contracts/</text>
 <path d="M 542 291 L 592 291" stroke="#fbbf24" stroke-width="2.5" marker-end="url(#arch-dark-amber)"/>

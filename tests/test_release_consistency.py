@@ -564,14 +564,38 @@ def _slug(heading: str) -> str:
     return text.replace(" ", "-")
 
 
+def _slugs(page: Path) -> set[str]:
+    return {_slug(h) for h in re.findall(r"^#{1,6} (.+)$", page.read_text(encoding="utf-8"), re.M)}
+
+
 def test_every_in_page_link_in_the_readme_lands_on_a_heading() -> None:
-    """The nav row links `#whats-new-in-<release>`; renaming the section for a
-    release without the link leaves a dead anchor, on PyPI's page too."""
+    """The nav row links `#what-you-get`; renaming the section without the link
+    leaves a dead anchor, on PyPI's page too. The README also hands its
+    reference sections to `docs/*.md`, by absolute URL because PyPI shows it,
+    and those pages link back: each such link names a file and a heading here."""
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    slugs = {_slug(h) for h in re.findall(r"^#{1,6} (.+)$", readme, re.M)}
     anchors = set(re.findall(r"\]\(#([\w\-]+)\)", readme))
     assert anchors, "README has no in-page links"
-    assert not sorted(anchors - slugs), f"dead README anchors: {sorted(anchors - slugs)}"
+    dead = sorted(anchors - _slugs(ROOT / "README.md"))
+    assert not dead, f"dead README anchors: {dead}"
+
+    here = r"https://(?:github\.com|raw\.githubusercontent\.com)/U-C4N/Autocad-MCP/(?:(?:blob|tree)/)?main/"
+    pages = [ROOT / "README.md"]
+    pages += sorted({ROOT / name for name in re.findall(here + r"(docs/[\w\-]+\.md)", readme)})
+    assert len(pages) > 1, "README links none of its docs pages"
+    for page in pages:
+        text = page.read_text(encoding="utf-8")
+        links = {(ROOT, link) for link in re.findall(here + r"([^\s\")]+)", text)}
+        links |= {(page.parent, link) for link in re.findall(r"\]\((?!https?:)([^)\s]+)\)", text)}
+        links |= {
+            (page.parent, link) for link in re.findall(r'(?:src|srcset)="(?!http)([^"]+)"', text)
+        }
+        for base, link in sorted(links, key=str):
+            name, _, anchor = link.partition("#")
+            target = (base / name) if name else page
+            assert target.exists(), f"{page.name} links {link}, which does not exist"
+            if anchor and target.suffix == ".md":
+                assert anchor in _slugs(target), f"{page.name} links {link}: no such heading"
 
 
 def test_the_readme_install_names_the_marketplace_and_plugin_the_manifests_define() -> None:
