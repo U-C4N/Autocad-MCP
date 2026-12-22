@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoCAD MCP Pro: from a sentence to a checked drawing</title>
+<meta name="description" content="Watch a flange coupling get drawn, sectioned, dimensioned and measured by the AutoCAD MCP Pro server's own tools.">
+<link rel="icon" href="assets/logo-dark.svg" type="image/svg+xml">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js" } }
+</script>
+<style>
+  @font-face {
+    font-family: "ISO 3098 B";
+    src: url("assets/iso-lettering.woff") format("woff");
+    font-display: block;
+  }
+  :root {
+    --ground: #12171c;
+    --rule: #333e49;
+    --text: #e8edf2;
+    --quiet: #93a1af;
+    --sky: #38bdf8;
+    --amber: #fbbf24;
+    --column: 452px;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--ground);
+    color: var(--text);
+    font: 20px/1.34 "ISO 3098 B", Bahnschrift, "DIN Alternate", sans-serif;
+    overflow: hidden;
+  }
+  a { color: inherit; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--sky); outline-offset: 3px; }
+
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+
+  main {
+    position: fixed; inset: 0 auto 0 0; width: var(--column);
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 0 36px 0 44px;
+    background: linear-gradient(90deg, var(--ground) 84%, transparent);
+    pointer-events: none;
+  }
+  main > * { pointer-events: auto; }
+  .label { font-size: 18px; font-weight: 400; color: var(--quiet); }
+  .prompt { font-size: 27px; line-height: 1.3; margin: 3px 0 22px; }
+  .untyped { opacity: 0; }
+  .caret { display: inline-block; width: 0; height: 1em; vertical-align: -0.14em; box-shadow: 1px 0 0 1px var(--sky); }
+  .caret[hidden] { display: none; }
+  .calls { list-style: none; padding: 0; margin-top: 6px; }
+  .call { border-top: 1px solid var(--rule); transition: opacity .15s; }
+  .call button { display: flex; width: 100%; justify-content: space-between; gap: 12px; padding: 1px 0 2px; font-size: 21px; }
+  .call .result { color: var(--quiet); white-space: nowrap; }
+  .checked .result { color: var(--amber); }
+  .call[data-state="waiting"] { opacity: 0; }
+  .call[data-state="running"] .tool { color: var(--sky); }
+
+  header, footer { position: fixed; z-index: 1; right: 28px; display: flex; align-items: center; gap: 24px; font-size: 17px; }
+  header { top: 20px; }
+  header a { color: var(--quiet); text-decoration: none; }
+  header a:hover { color: var(--text); }
+  footer { bottom: 22px; left: var(--column); }
+  .play { width: 64px; text-align: left; }
+  .scrub { position: relative; flex: 1; height: 28px; }
+  .scrub input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+  .scrub svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .scrub:focus-within { outline: 2px solid var(--sky); outline-offset: 4px; }
+
+  /* Filming: the words and the sheet, nothing else. */
+  .capture header, .capture footer { display: none; }
+  .capture .call { transition: none; }
+
+  @media (max-width: 860px) {
+    body { overflow: auto; }
+    canvas { position: sticky; top: 0; height: 62vw; min-height: 260px; }
+    main { position: static; width: auto; padding: 18px 20px 96px; background: none; }
+    header { position: static; padding: 14px 20px; flex-wrap: wrap; gap: 6px 18px; }
+    footer { left: 20px; right: 20px; bottom: 0; padding: 12px 0 14px; background: var(--ground); }
+    .prompt { font-size: 20px; }
+    .call button { font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <a href="https://github.com/U-C4N/Autocad-MCP">GitHub</a>
+  <a href="https://pypi.org/project/autocad-mcp-pro/">PyPI</a>
+  <a href="https://discord.gg/5yjk9Bb5N">Discord</a>
+  <a href="https://x.com/UEdizaslan">X</a>
+</header>
+<canvas id="scene" aria-label="A flange coupling standing on its own drawing sheet; the sheet is drawn, sectioned, dimensioned and measured step by step."></canvas>
+<main id="words"></main>
+<footer>
+  <button class="play" type="button">Pause</button>
+  <div class="scrub">
+    <svg aria-hidden="true"></svg>
+    <input type="range" min="0" step="0.01" aria-label="Position in the film, in seconds">
+  </div>
+</footer>
+<script type="module">
+  import { explain } from "./assets/explainer.js";
+
+  const capture = new URLSearchParams(location.search).has("capture");
+  document.documentElement.classList.toggle("capture", capture);
+  const canvas = document.querySelector("#scene");
+  const words = document.querySelector("#words");
+  const [data] = await Promise.all([
+    fetch("assets/explainer.json").then((answer) => answer.json()),
+    document.fonts.load('20px "ISO 3098 B"', "Ø"),
+  ]);
+  const film = await explain({ canvas, words, data });
+
+  const fit = () => {
+    const wide = innerWidth > 860;
+    const { width, height } = canvas.getBoundingClientRect();
+    film.resize(width, height, Math.min(devicePixelRatio, 2), wide ? words.offsetWidth * 0.86 : 0);
+  };
+  fit();
+
+  if (capture) {
+    window.seek = (t) => film.seek(t);
+    window.duration = film.duration;
+    film.seek(0);
+  } else {
+    const play = document.querySelector(".play");
+    const range = document.querySelector(".scrub input");
+    const rule = document.querySelector(".scrub svg");
+    range.max = film.duration;
+    let time = 0;
+    let playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let last = 0;
+
+    // The scrubber is a dimension line: an arrow at each end, a tick per step.
+    const drawRule = () => {
+      const w = rule.clientWidth;
+      const x = (t) => (t / film.duration) * w;
+      const ticks = film.steps.map(({ at }) => `M${x(at)} 9V19`).join("");
+      rule.innerHTML =
+        `<path d="M14 14H${w - 14}M0 4V24M${w} 4V24${ticks}" stroke="#93a1af" fill="none"/>` +
+        `<path d="M0 14L14 10.500V17.500ZM${w} 14L${w - 14} 10.500V17.500Z" fill="#93a1af"/>` +
+        `<path class="now" d="M0 2V26" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>`;
+    };
+    const show = () => {
+      film.seek(time);
+      range.value = time;
+      rule.querySelector(".now").setAttribute("transform", `translate(${(time / film.duration) * rule.clientWidth})`);
+      play.textContent = playing ? "Pause" : "Play";
+    };
+    const frame = (now) => {
+      if (playing) time = (time + Math.min(0.1, (now - last) / 1000)) % film.duration;
+      last = now;
+      if (playing) show();
+      requestAnimationFrame(frame);
+    };
+    const go = (to) => { time = to; show(); };
+    play.addEventListener("click", () => { playing = !playing; show(); });
+    range.addEventListener("input", () => { playing = false; go(Number(range.value)); });
+    words.addEventListener("jump", (event) => { playing = true; go(event.detail); });
+    addEventListener("resize", () => { fit(); drawRule(); show(); });
+
+    // Drag to look around; let go of the button and the film keeps the angle.
+    canvas.addEventListener("pointerdown", (down) => {
+      canvas.setPointerCapture(down.pointerId);
+      const from = { ...film.nudge };
+      const move = (at) => {
+        film.nudge.azimuth = from.azimuth - (at.clientX - down.clientX) * 0.3;
+        film.nudge.elevation = from.elevation + (at.clientY - down.clientY) * 0.3;
+        show();
+      };
+      canvas.addEventListener("pointermove", move);
+      canvas.addEventListener("pointerup", () => canvas.removeEventListener("pointermove", move), { once: true });
+    });
+    canvas.addEventListener("dblclick", () => { Object.assign(film.nudge, { azimuth: 0, elevation: 0 }); show(); });
+
+    drawRule();
+    show();
+    requestAnimationFrame(frame);
+  }
+</script>
+</body>
+</html>
